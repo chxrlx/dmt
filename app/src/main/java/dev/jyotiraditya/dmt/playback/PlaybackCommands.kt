@@ -17,6 +17,19 @@ object PlaybackCommands {
     /** Starts the sleep timer from [KEY_END_AT] and [KEY_FINISH_SONG], or stops it. */
     val SLEEP_SET = command("SLEEP_SET")
 
+    /** Whether Album Mode (shuffle lock, side dividers, completion tracking) is active. */
+    const val KEY_ALBUM_MODE = "album_mode"
+
+    /** Applies [KEY_ALBUM_MODE] immediately inside [PlaybackService]. */
+    val ALBUM_MODE_SET = command("ALBUM_MODE_SET")
+
+    const val KEY_AB_MEDIA_ID = "ab_media_id"
+    const val KEY_AB_START_MS = "ab_start_ms"
+    const val KEY_AB_END_MS = "ab_end_ms"
+
+    /** Sets or clears the active A -> B loop inside [PlaybackService]. */
+    val AB_LOOP_SET = command("AB_LOOP_SET")
+
     private fun command(name: String) =
         SessionCommand("dev.jyotiraditya.dmt.command.$name", Bundle.EMPTY)
 }

@@ -7,6 +7,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
@@ -20,9 +21,13 @@ import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jyotiraditya.dmt.core.model.SourceMode
 import dev.jyotiraditya.dmt.core.model.Track
+import dev.jyotiraditya.dmt.domain.model.ActiveAudioDecoder
+import dev.jyotiraditya.dmt.domain.model.AudioOutputDevice
 import dev.jyotiraditya.dmt.domain.model.AudioQuality
+import dev.jyotiraditya.dmt.domain.model.OutputDeviceKind
 import dev.jyotiraditya.dmt.domain.model.Spec
 import dev.jyotiraditya.dmt.domain.model.TrackTech
+import dev.jyotiraditya.dmt.domain.model.buildAudioOutputDevice
 import dev.jyotiraditya.dmt.library.MetadataReader
 import dev.jyotiraditya.dmt.util.asKHz
 import dev.jyotiraditya.dmt.util.asMB
@@ -30,7 +35,13 @@ import dev.jyotiraditya.dmt.util.codecLabel
 import dev.jyotiraditya.dmt.util.heAacLabel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,9 +54,28 @@ constructor(
     @param:ApplicationContext private val context: Context,
 ) {
 
+    private val _activeDecoder = MutableStateFlow<ActiveAudioDecoder?>(null)
+    val activeDecoder: StateFlow<ActiveAudioDecoder?> = _activeDecoder.asStateFlow()
+
+    private val outputRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun reportActiveDecoder(decoder: ActiveAudioDecoder?) {
+        _activeDecoder.value = decoder
+    }
+
+    /** Asks active [outputDevices] collectors to re-evaluate the currently routed output device. */
+    fun notifyOutputRouteChanged() {
+        outputRefresh.tryEmit(Unit)
+    }
+
     /** The format of [track]: from its server for remote tracks, else from [played] or the file. */
     @OptIn(UnstableApi::class)
-    suspend fun techSpecs(uri: Uri, track: Track?, played: Format?): TrackTech {
+    suspend fun techSpecs(
+        uri: Uri,
+        track: Track?,
+        played: Format?,
+        activeDecoder: ActiveAudioDecoder? = null,
+    ): TrackTech {
         if (track != null && track.source != SourceMode.LOCAL) {
             val specs = buildList {
                 if (track.mime.isNotEmpty()) {
@@ -57,7 +87,7 @@ constructor(
                     add(Spec(label = "KBPS", value = "${track.bitrate / 1000}", hot = true))
                 }
                 track.size.takeIf { it > 0 }?.let { add(Spec(label = "SIZE", value = it.asMB())) }
-                addAll(decoderSpecs(track.mime))
+                addAll(decoderSpecs(track.mime, activeDecoder))
             }
             return TrackTech(specs, AudioQuality.of(track.mime, track.sampleRateHz))
         }
@@ -89,35 +119,56 @@ constructor(
             }
             if (gapless) add(Spec("GAPLESS", "YES"))
             track?.size?.takeIf { it > 0 }?.let { add(Spec("SIZE", it.asMB())) }
-            addAll(decoderSpecs(mime))
+            addAll(decoderSpecs(mime, activeDecoder))
         }
         return TrackTech(specs, AudioQuality.of(mime + " " + format?.codecs.orEmpty(), sampleRate))
     }
 
     @OptIn(UnstableApi::class)
-    private fun decoderSpecs(mime: String): List<Spec> = buildList {
-        if (mime.isEmpty()) return@buildList
-        val info =
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
-                !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
-            }
-        if (info != null) {
-            add(Spec("DEC", info.name))
-            add(Spec("HW", if (info.isHardwareAccelerated) "YES" else "NO"))
-            add(Spec("IMPL", if (info.isVendor) "VENDOR" else "PLATFORM"))
-            val type = info.supportedTypes.first { it.equals(mime, ignoreCase = true) }
-            runCatching { info.getCapabilitiesForType(type) }
-                .getOrNull()
-                ?.maxSupportedInstances
-                ?.takeIf { it > 0 }
-                ?.let { add(Spec("INST", "$it")) }
-        } else if (FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(mime)) {
-            add(Spec("DEC", "MEDIA3 FFMPEG"))
-            add(Spec("HW", "NO"))
-            add(Spec("IMPL", "BUNDLED"))
-        } else {
-            add(Spec("DEC", "NONE", hot = true))
-        }
+    private fun decoderSpecs(mime: String, activeDecoder: ActiveAudioDecoder?): List<Spec> =
+        resolveDecoderSpecs(
+            mime = mime,
+            activeDecoder = activeDecoder,
+            findCodecByName = { name ->
+                MediaCodecList(MediaCodecList.ALL_CODECS)
+                    .codecInfos
+                    .firstOrNull { info ->
+                        !info.isEncoder &&
+                            (info.name.equals(name, ignoreCase = true) ||
+                                info.canonicalName.equals(name, ignoreCase = true))
+                    }
+                    ?.toDetails(mime)
+            },
+            findCodecByMime = { targetMime ->
+                MediaCodecList(MediaCodecList.REGULAR_CODECS)
+                    .codecInfos
+                    .firstOrNull { info ->
+                        !info.isEncoder &&
+                            info.supportedTypes.any { it.equals(targetMime, ignoreCase = true) }
+                    }
+                    ?.toDetails(targetMime)
+            },
+            supportsFfmpeg = { targetMime ->
+                FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(targetMime)
+            },
+        )
+
+    private fun MediaCodecInfo.toDetails(mime: String): CodecDetails {
+        val matchedType = supportedTypes.firstOrNull { it.equals(mime, ignoreCase = true) }
+        val maxInstances =
+            matchedType
+                ?.let { type ->
+                    runCatching { getCapabilitiesForType(type) }
+                        .getOrNull()
+                        ?.maxSupportedInstances
+                        ?.takeIf { it > 0 }
+                }
+        return CodecDetails(
+            name = name,
+            hardware = isHardwareAccelerated,
+            vendor = isVendor,
+            maxInstances = maxInstances,
+        )
     }
 
     /** The output path and device, again whenever a device connects or disconnects. */
@@ -137,6 +188,35 @@ constructor(
         trySend(currentRouteSpecs(audioManager))
         awaitClose { audioManager.unregisterAudioDeviceCallback(callback) }
     }
+
+    /** Returns the currently routed playback output device normalized for profile matching. */
+    fun currentOutputDevice(): AudioOutputDevice {
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        return routedDevice(audioManager)?.toAudioOutputDevice()
+            ?: AudioOutputDevice(id = "speaker", name = "", kind = OutputDeviceKind.SPEAKER)
+    }
+
+    /** Emits the active output device whenever Android adds, removes or re-routes audio outputs. */
+    fun outputDevices(): Flow<AudioOutputDevice> = callbackFlow {
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val callback =
+            object : AudioDeviceCallback() {
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                    trySend(currentOutputDevice())
+                }
+
+                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+                    trySend(currentOutputDevice())
+                }
+            }
+        audioManager.registerAudioDeviceCallback(callback, null)
+        val refreshJob = launch { outputRefresh.collect { trySend(currentOutputDevice()) } }
+        trySend(currentOutputDevice())
+        awaitClose {
+            refreshJob.cancel()
+            audioManager.unregisterAudioDeviceCallback(callback)
+        }
+    }.distinctUntilChanged()
 
     private fun currentRouteSpecs(audioManager: AudioManager): List<Spec> {
         val outRateHz =
@@ -214,11 +294,47 @@ constructor(
     }
 }
 
-private val MUSIC =
+private val MUSIC: AudioAttributes by lazy {
     AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
         .build()
+}
+
+private fun AudioDeviceInfo.toAudioOutputDevice(): AudioOutputDevice {
+    val kind =
+        when (type) {
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_HEARING_AID,
+            -> OutputDeviceKind.BLUETOOTH
+
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_ACCESSORY,
+            -> OutputDeviceKind.USB
+
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_LINE_ANALOG,
+            AudioDeviceInfo.TYPE_AUX_LINE,
+            -> OutputDeviceKind.WIRED
+
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+            -> OutputDeviceKind.SPEAKER
+
+            else -> OutputDeviceKind.OTHER
+        }
+    return buildAudioOutputDevice(
+        kind = kind,
+        rawProductName = productName?.toString(),
+        rawAddress = runCatching { address }.getOrNull(),
+        phoneModel = Build.MODEL.orEmpty(),
+        rawType = type,
+    )
+}
 
 private fun AudioDeviceInfo.routePriority(): Int = when (type) {
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
@@ -263,4 +379,62 @@ private fun encodingLabel(encoding: Int): String? = when (encoding) {
     AudioFormat.ENCODING_PCM_32BIT -> "PCM32"
     AudioFormat.ENCODING_PCM_FLOAT -> "FLOAT"
     else -> null
+}
+
+internal data class CodecDetails(
+    val name: String,
+    val hardware: Boolean,
+    val vendor: Boolean,
+    val maxInstances: Int? = null,
+)
+
+internal fun resolveDecoderSpecs(
+    mime: String,
+    activeDecoder: ActiveAudioDecoder?,
+    findCodecByName: (String) -> CodecDetails?,
+    findCodecByMime: (String) -> CodecDetails?,
+    supportsFfmpeg: (String) -> Boolean,
+): List<Spec> = buildList {
+    if (activeDecoder?.offload == true) {
+        add(Spec("DEC", "AUDIO OFFLOAD"))
+        add(Spec("HW", "YES"))
+        add(Spec("IMPL", "OFFLOAD"))
+        return@buildList
+    }
+    val activeName = activeDecoder?.name
+    if (activeName != null) {
+        if ("ffmpeg" in activeName.lowercase()) {
+            add(Spec("DEC", "MEDIA3 FFMPEG"))
+            add(Spec("HW", "NO"))
+            add(Spec("IMPL", "BUNDLED"))
+        } else {
+            val info = findCodecByName(activeName)
+            if (info != null) {
+                addAll(info.toSpecs())
+            } else {
+                add(Spec("DEC", activeName))
+                add(Spec("HW", "NO"))
+                add(Spec("IMPL", "EXTENSION"))
+            }
+        }
+        return@buildList
+    }
+    if (mime.isEmpty()) return@buildList
+    val info = findCodecByMime(mime)
+    if (info != null) {
+        addAll(info.toSpecs())
+    } else if (supportsFfmpeg(mime)) {
+        add(Spec("DEC", "MEDIA3 FFMPEG"))
+        add(Spec("HW", "NO"))
+        add(Spec("IMPL", "BUNDLED"))
+    } else {
+        add(Spec("DEC", "NONE", hot = true))
+    }
+}
+
+private fun CodecDetails.toSpecs(): List<Spec> = buildList {
+    add(Spec("DEC", name))
+    add(Spec("HW", if (hardware) "YES" else "NO"))
+    add(Spec("IMPL", if (vendor) "VENDOR" else "PLATFORM"))
+    maxInstances?.takeIf { it > 0 }?.let { add(Spec("INST", "$it")) }
 }

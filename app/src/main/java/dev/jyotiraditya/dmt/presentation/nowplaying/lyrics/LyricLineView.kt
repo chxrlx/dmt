@@ -13,6 +13,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -24,6 +27,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jyotiraditya.dmt.ui.components.pressable
+import dev.jyotiraditya.dmt.ui.theme.LocalAccent
 import dev.jyotiraditya.dmt.ui.theme.LyricType
 import dev.jyotiraditya.lyrics.LyricLine
 import dev.jyotiraditya.lyrics.LyricWord
@@ -43,7 +47,9 @@ internal fun LyricLineView(
     synced: Boolean,
     romanized: Boolean,
     colors: LyricColors,
+    saved: Boolean = false,
     onSeek: (() -> Unit)?,
+    onSelectVerse: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by
@@ -64,12 +70,36 @@ internal fun LyricLineView(
         )
     val align = shown.voice.align()
     val rightToLeft = remember(shown.text) { shown.text.isRightToLeft() }
+    val savedAccent = LocalAccent.current.highlight
 
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
-                .let { if (onSeek != null) it.pressable(onClick = onSeek, sink = 0.98f) else it }
+                .let {
+                    if (!shown.interlude && (onSeek != null || onSelectVerse != null)) {
+                        it.pressable(
+                            onClick = onSeek ?: {},
+                            onLongClick = onSelectVerse,
+                            sink = 0.98f,
+                        )
+                    } else {
+                        it
+                    }
+                }
+                .then(
+                    if (saved) {
+                        Modifier.drawBehind {
+                            drawRect(
+                                color = savedAccent,
+                                topLeft = Offset(0f, 6.dp.toPx()),
+                                size = Size(3.dp.toPx(), (size.height - 12.dp.toPx()).coerceAtLeast(4f)),
+                            )
+                        }.padding(start = 10.dp)
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(top = if (shown.sectionStart) SECTION_GAP else LINE_GAP, bottom = LINE_GAP)
                 .graphicsLayer {
                     scaleX = scale

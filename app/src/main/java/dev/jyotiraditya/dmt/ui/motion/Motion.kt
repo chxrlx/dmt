@@ -32,6 +32,16 @@ val SettledMotion: MotionScheme =
         override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spring(stiffness = 700f)
     }
 
+/** Unhurried, silky sheet motion for the expanded player's minimize/maximize choreography. */
+val PlayerSheetMotion: MotionScheme =
+    object : MotionScheme by MotionScheme.standard() {
+        override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
+            spring(dampingRatio = 0.92f, stiffness = 155f)
+
+        override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+            spring(dampingRatio = 0.94f, stiffness = 185f)
+    }
+
 const val PAGE_MS = 320
 
 const val FADE_MS = 200

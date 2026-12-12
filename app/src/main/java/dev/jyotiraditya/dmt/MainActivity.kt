@@ -1,5 +1,6 @@
 package dev.jyotiraditya.dmt
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,12 +27,18 @@ import dev.jyotiraditya.dmt.presentation.settings.LocalSourceDisplays
 import dev.jyotiraditya.dmt.ui.components.rememberFieldColor
 import dev.jyotiraditya.dmt.ui.theme.DMTTheme
 import dev.jyotiraditya.dmt.ui.theme.accentFor
+import dev.jyotiraditya.dmt.util.AppLocale
+import dev.jyotiraditya.dmt.util.LocalHapticsEnabled
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var artwork: ArtworkRepository
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +53,10 @@ class MainActivity : ComponentActivity() {
             val playing by nowPlaying.state.collectAsStateWithLifecycle()
             val cover = rememberFieldColor(playing.cover.bitmap, playing.seed)
             DMTTheme(accent = accentFor(state.accent, cover)) {
-                CompositionLocalProvider(LocalSourceDisplays provides app.displays) {
+                CompositionLocalProvider(
+                    LocalSourceDisplays provides app.displays,
+                    LocalHapticsEnabled provides state.hapticsEnabled,
+                ) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background,

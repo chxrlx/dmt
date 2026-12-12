@@ -15,11 +15,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,6 +40,10 @@ import androidx.media3.ui.compose.state.rememberSeekBackButtonState
 import androidx.media3.ui.compose.state.rememberSeekForwardButtonState
 import androidx.media3.ui.compose.state.rememberShuffleButtonState
 import dev.jyotiraditya.dmt.R
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
+import dev.jyotiraditya.dmt.domain.model.GuardedSkip
+import dev.jyotiraditya.dmt.domain.model.TrackMoment
+import dev.jyotiraditya.dmt.domain.model.albumSectionsForTracks
 import dev.jyotiraditya.dmt.domain.model.ceilMinutes
 import dev.jyotiraditya.dmt.ui.components.DmtIcon
 import dev.jyotiraditya.dmt.ui.components.IconChip
@@ -43,6 +52,8 @@ import dev.jyotiraditya.dmt.ui.components.pressable
 import dev.jyotiraditya.dmt.ui.icons.DmtIcons
 import dev.jyotiraditya.dmt.ui.theme.Numerals
 import dev.jyotiraditya.dmt.ui.theme.secondary
+import dev.jyotiraditya.dmt.util.DmtHaptics
+import dev.jyotiraditya.dmt.util.LocalHapticsEnabled
 import kotlin.math.abs
 
 private const val PLAY_PRESS_SCALE = 0.92f
@@ -58,7 +69,13 @@ internal fun Transport(
     field: Color,
     ink: Color,
     modifier: Modifier = Modifier,
+    haptics: Boolean = LocalHapticsEnabled.current,
+    albumMode: Boolean = false,
+    onRequestSkip: ((GuardedSkip) -> Unit)? = null,
+    onShuffleLocked: () -> Unit = {},
+    onPlayButtonPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
+    val view = LocalView.current
     val playPause = rememberPlayPauseButtonState(player)
     val previous = rememberPreviousButtonState(player)
     val next = rememberNextButtonState(player)
@@ -74,8 +91,12 @@ internal fun Transport(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier.size(PlayerDimens.PlayButton)
+                    .onGloballyPositioned(onPlayButtonPlaced)
                     .pressable(
-                        onClick = playPause::onClick,
+                        onClick = {
+                            DmtHaptics.click(view, haptics)
+                            playPause.onClick()
+                        },
                         enabled = playPause.isEnabled,
                         sink = PLAY_PRESS_SCALE,
                         label = stringResource(playPause.label),
@@ -88,8 +109,16 @@ internal fun Transport(
         IconTap(
             icon = DmtIcons.Prev,
             description = stringResource(R.string.player_previous),
-            onClick = previous::onClick,
+            onClick = {
+                if (onRequestSkip != null) {
+                    onRequestSkip(GuardedSkip.PREVIOUS)
+                } else {
+                    DmtHaptics.click(view, haptics)
+                    previous.onClick()
+                }
+            },
             onHold = {
+                DmtHaptics.tick(view, haptics)
                 seekBack.onClick()
                 steps.onStep(-seekBack.seekBackAmountMs)
             },
@@ -101,8 +130,16 @@ internal fun Transport(
         IconTap(
             icon = DmtIcons.Next,
             description = stringResource(R.string.player_next),
-            onClick = next::onClick,
+            onClick = {
+                if (onRequestSkip != null) {
+                    onRequestSkip(GuardedSkip.NEXT)
+                } else {
+                    DmtHaptics.click(view, haptics)
+                    next.onClick()
+                }
+            },
             onHold = {
+                DmtHaptics.tick(view, haptics)
                 seekForward.onClick()
                 steps.onStep(seekForward.seekForwardAmountMs)
             },
@@ -115,11 +152,20 @@ internal fun Transport(
         IconTap(
             icon = DmtIcons.Shuffle,
             description = stringResource(R.string.player_shuffle),
-            active = shuffle.shuffleOn,
-            onClick = shuffle::onClick,
+            active = !albumMode && shuffle.shuffleOn,
+            onClick = {
+                if (albumMode) {
+                    DmtHaptics.thresholdDeactivate(view, haptics)
+                    onShuffleLocked()
+                } else {
+                    DmtHaptics.tick(view, haptics)
+                    shuffle.onClick()
+                }
+            },
             enabled = shuffle.isEnabled,
             ink = ink,
             field = field,
+            modifier = Modifier.graphicsLayer { alpha = if (albumMode) 0.36f else 1f },
         )
         IconTap(
             icon =
@@ -130,7 +176,10 @@ internal fun Transport(
                 },
             description = stringResource(R.string.player_repeat),
             active = repeat.repeatModeState != Player.REPEAT_MODE_OFF,
-            onClick = repeat::onClick,
+            onClick = {
+                DmtHaptics.tick(view, haptics)
+                repeat.onClick()
+            },
             enabled = repeat.isEnabled,
             ink = ink,
             field = field,
@@ -162,11 +211,16 @@ internal fun PlayPauseTap(
     size: Dp = 48.dp,
     iconSize: Dp = 24.dp,
 ) {
+    val view = LocalView.current
+    val haptics = LocalHapticsEnabled.current
     val playPause = rememberPlayPauseButtonState(player)
     IconTap(
         icon = playPause.icon,
         description = stringResource(playPause.label),
-        onClick = playPause::onClick,
+        onClick = {
+            DmtHaptics.click(view, haptics)
+            playPause.onClick()
+        },
         enabled = playPause.isEnabled,
         ink = ink,
         size = size,
@@ -188,7 +242,18 @@ internal fun Extras(
     modifier: Modifier = Modifier,
 ) {
     var sheet by rememberSaveable { mutableStateOf<ExtraSheet?>(null) }
+    var sharingMoment by remember { mutableStateOf<TrackMoment?>(null) }
     val speed = rememberPlaybackSpeedState(player).playbackSpeed
+    val view = LocalView.current
+    val haptics = LocalHapticsEnabled.current
+    val albumMode = state.settings.albumMode
+    val abLoop =
+        if (state.abLoop.mediaId == state.nowPlayingId) state.abLoop else AbLoopState()
+    val currentSection =
+        state.track?.let { track ->
+            val album = state.library.albumOf(track) ?: return@let null
+            albumSectionsForTracks(album.tracks)[track.id]
+        }
     Row(
         horizontalArrangement = Arrangement.spacedBy(PlayerDimens.ToggleGap),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,6 +286,42 @@ internal fun Extras(
             ink = ink,
             field = field,
         )
+        IconChip(
+            icon = DmtIcons.Disc,
+            description = stringResource(R.string.album_mode_title),
+            value =
+                if (albumMode) {
+                    currentSection?.let { albumSectionShortLabel(it) }
+                        ?: stringResource(R.string.album_mode_short)
+                } else {
+                    null
+                },
+            on = albumMode,
+            onClick = {
+                DmtHaptics.tick(view, haptics)
+                sheet = ExtraSheet.ALBUM_MODE
+            },
+            ink = ink,
+            field = field,
+        )
+        IconChip(
+            icon = DmtIcons.Bookmark,
+            description = stringResource(R.string.moments_title),
+            value =
+                when {
+                    abLoop.isActive -> stringResource(R.string.ab_loop_chip_active)
+                    abLoop.hasStart -> stringResource(R.string.ab_loop_chip_armed)
+                    state.moments.isNotEmpty() -> "${state.moments.size}"
+                    else -> null
+                },
+            on = abLoop.isActive || abLoop.hasStart,
+            onClick = {
+                DmtHaptics.tick(view, haptics)
+                sheet = ExtraSheet.MOMENTS
+            },
+            ink = ink,
+            field = field,
+        )
         Spacer(modifier = Modifier.weight(1f))
         Row(
             horizontalArrangement = Arrangement.spacedBy(PlayerDimens.ToggleGap, Alignment.End),
@@ -238,11 +339,33 @@ internal fun Extras(
     when (sheet) {
         ExtraSheet.SLEEP -> SleepSheet(state, actions, onDismiss = { sheet = null })
         ExtraSheet.SPEED -> SpeedSheet(state, speed, actions, onDismiss = { sheet = null })
+        ExtraSheet.ALBUM_MODE -> AlbumModeSheet(state, actions, onDismiss = { sheet = null })
+        ExtraSheet.MOMENTS ->
+            MomentsSheet(
+                state = state,
+                player = player,
+                actions = actions,
+                onShareMoment = { moment ->
+                    sheet = null
+                    sharingMoment = moment
+                },
+                onDismiss = { sheet = null },
+            )
         null -> Unit
+    }
+    sharingMoment?.let { moment ->
+        ShareCardSheet(
+            moment = moment,
+            state = state,
+            actions = actions,
+            onDismiss = { sharingMoment = null },
+        )
     }
 }
 
 private enum class ExtraSheet {
     SLEEP,
     SPEED,
+    ALBUM_MODE,
+    MOMENTS,
 }

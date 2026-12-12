@@ -29,7 +29,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.ui.adaptive.windowShape
 import dev.jyotiraditya.dmt.ui.components.Artwork
 import dev.jyotiraditya.dmt.ui.components.animateFieldAsState
@@ -80,15 +82,27 @@ fun NowPlayingSurface(
         }
     }
 
-    val paint by animateFieldAsState(field)
+    val paint by
+        animateFieldAsState(
+            effectivePlayerField(
+                coverField = field,
+                style = state.settings.playerStyle,
+                scene = state.settings.ambientScene,
+            ),
+        )
     var content by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var coverInContent by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(state.settings.playerStyle) { coverInContent = null }
     val showFull by remember { derivedStateOf { progress() > 0.001f } }
-    val showMini by remember { derivedStateOf { progress() < 0.4f } }
+    val showMini by remember { derivedStateOf { progress() < 0.38f } }
     val ownsSystemBars by remember { derivedStateOf { progress() > 0.5f } }
     val moving by remember { derivedStateOf { progress() > 0.001f && progress() < 0.999f } }
     val coverShown = wide || pager.currentPage == PlayerPage.PLAYING.ordinal
     val flightTarget = coverInContent?.takeIf { moving && coverShown }
+    val isVinyl = state.settings.playerStyle == PlayerStyle.VINYL
+    val playing = rememberIsPlaying(player)
+    val turntable = rememberTurntableState(playing = playing, active = isVinyl && showFull)
+    val vinylTint by animateFieldAsState(field)
 
     Box(
         modifier =
@@ -96,35 +110,30 @@ fun NowPlayingSurface(
                 .onSizeChanged { height = it.height }
                 .onPlaced { content = it }
                 .drawBehind {
-                    drawRect(lerp(Surface, paint, (progress() * 2.2f).coerceIn(0f, 1f)))
+                    drawRect(lerp(Surface, paint, transitionSegment(progress(), 0.02f, 0.72f)))
                 },
     ) {
         if (showFull) {
-            Box(
-                modifier =
-                    Modifier.fillMaxSize().graphicsLayer {
-                        alpha = ((progress() - 0.25f) / 0.6f).coerceIn(0f, 1f)
-                    },
-            ) {
-                NowPlayingScreen(
-                    state = state,
-                    player = player,
-                    field = field,
-                    actions = actions,
-                    pager = pager,
-                    ownsSystemBars = ownsSystemBars,
-                    coverHidden = flightTarget != null,
-                    onCoverPlaced = { cover ->
-                        content
-                            ?.takeIf { it.isAttached }
-                            ?.let {
-                                coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
-                            }
-                    },
-                    onCollapse = { onExpand(false) },
-                    onOpenArtist = onOpenArtist,
-                )
-            }
+            NowPlayingScreen(
+                state = state,
+                player = player,
+                field = field,
+                actions = actions,
+                pager = pager,
+                ownsSystemBars = ownsSystemBars,
+                coverHidden = flightTarget != null,
+                turntable = turntable,
+                sheetProgress = progress,
+                onCoverPlaced = { cover ->
+                    content
+                        ?.takeIf { it.isAttached }
+                        ?.let {
+                            coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
+                        }
+                },
+                onCollapse = { onExpand(false) },
+                onOpenArtist = onOpenArtist,
+            )
         }
         if (showMini) {
             MiniPlayer(
@@ -132,17 +141,52 @@ fun NowPlayingSurface(
                 player = player,
                 field = field,
                 coverHidden = flightTarget != null,
+                collapseProgress = progress,
                 modifier =
-                    Modifier.graphicsLayer { alpha = (1f - progress() / 0.3f).coerceIn(0f, 1f) }
-                        .pressable(
-                            onClick = { onExpand(true) },
-                            sink = 0.995f,
-                            label = state.title,
-                        ),
+                    Modifier.pressable(
+                        onClick = { onExpand(true) },
+                        sink = 0.995f,
+                        label = state.title,
+                    ),
             )
         }
         if (flightTarget != null) {
             val from = MiniPlayerCover.bounds(density)
+            if (isVinyl) {
+                // Vinyl disc sliding behind the flying cover between minimized and expanded states.
+                VinylDisc(
+                    cover = state.cover,
+                    angle = turntable.angle,
+                    tint = vinylTint,
+                    modifier =
+                        Modifier.layout { measurable, _ ->
+                            val p = progress()
+                            val box = lerp(from, flightTarget, p)
+                            val sleeveSide = box.width.coerceAtLeast(1f)
+                            val pull = vinylPullFraction(p, turntable.playPull)
+                            val discSide =
+                                (sleeveSide * (VINYL_DISC_RATIO / VINYL_SLEEVE_RATIO))
+                                    .roundToInt()
+                                    .coerceAtLeast(1)
+                            val offsetX =
+                                sleeveSide *
+                                    (VINYL_PULL_TRAVEL_RATIO / VINYL_SLEEVE_RATIO) *
+                                    pull
+                            val discLeft =
+                                (box.left + (sleeveSide - discSide) / 2f + offsetX).roundToInt()
+                            val discTop =
+                                (box.top + (sleeveSide - discSide) / 2f).roundToInt()
+                            val placeable =
+                                measurable.measure(Constraints.fixed(discSide, discSide))
+                            layout(discSide, discSide) {
+                                placeable.place(discLeft, discTop)
+                            }
+                        }.graphicsLayer {
+                            val pull = vinylPullFraction(progress(), turntable.playPull)
+                            alpha = (pull / 0.12f).coerceIn(0f, 1f)
+                        },
+                )
+            }
             // The cover in flight between the mini player and the full player.
             Artwork(
                 cover = state.cover,
@@ -153,6 +197,15 @@ fun NowPlayingSurface(
                         val placeable = measurable.measure(Constraints.fixed(side, side))
                         layout(side, side) {
                             placeable.place(box.left.roundToInt(), box.top.roundToInt())
+                        }
+                    }.let { base ->
+                        if (isVinyl) {
+                            base.graphicsLayer {
+                                shadowElevation =
+                                    14.dp.toPx() * transitionSegment(progress(), 0.32f, 0.85f)
+                            }
+                        } else {
+                            base
                         }
                     },
             )

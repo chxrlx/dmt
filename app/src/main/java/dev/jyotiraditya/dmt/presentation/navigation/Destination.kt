@@ -42,6 +42,8 @@ sealed interface Destination : NavKey {
     @Serializable data object LibraryFolders : Destination
 
     @Serializable data object Licenses : Destination
+
+    @Serializable data object Capsule : Destination
 }
 
 /** The top-level places, with their label, icon and the screen each opens on. */

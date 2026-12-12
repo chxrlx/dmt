@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_subsonic">Navidrome</string>
+    <string name="source_subsonic_line">Navidrome o cualquier servidor Subsonic</string>
+    <string name="source_subsonic_setup">Navidrome o cualquier servidor Subsonic. Iniciarás sesión a continuación.</string>
+    <string name="source_subsonic_no_tracks">No se encontraron canciones en tu servidor Navidrome o Subsonic. Vuelve a escanear desde Ajustes o cambia de fuente.</string>
+    <string name="source_subsonic_scan_failed">No se pudo conectar con tu servidor Navidrome o Subsonic. Revisa la conexión y vuelve a escanear.</string>
+    <string name="source_subsonic_wrong_kind">Esa dirección no parece ser un servidor Navidrome o Subsonic.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Sharp, share, Apache 2.0 licence. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- The symbols are drawn in a 0,-960 viewBox. -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M680-80q-50 0-85-35t-35-85q0-8 2-17.5t6-18.5L282-403q-17 16-39 24.5T195-370q-50 0-85-35t-35-85q0-50 35-85t85-35q26 0 48 8.5t39 24.5l286-167q-4-9-6-18.5t-2-17.5q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-26 0-48-8.5T593-687L307-520q4 9 6 18.5t2 17.5q0 8-2 17.5t-6 18.5l286 167q17-16 39-24.5t48-8.5q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-640q25 0 42.5-17.5T740-780q0-25-17.5-42.5T680-840q-25 0-42.5 17.5T620-780q0 25 17.5 42.5T680-720ZM195-430q25 0 42.5-17.5T255-490q0-25-17.5-42.5T195-550q-25 0-42.5 17.5T135-490q0 25 17.5 42.5T195-430Zm485 290q25 0 42.5-17.5T740-200q0-25-17.5-42.5T680-260q-25 0-42.5 17.5T620-200q0 25 17.5 42.5T680-140Z" />
+    </group>
+</vector>

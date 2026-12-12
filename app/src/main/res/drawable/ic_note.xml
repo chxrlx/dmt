@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Sharp, edit_note, Apache 2.0 licence. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- The symbols are drawn in a 0,-960 viewBox. -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M120-240v-60h280v60H120Zm0-165v-60h440v60H120Zm0-165v-60h440v60H120Zm360 410v-112l242-242 112 112-242 242H480Zm325-273-41-41 41 41Zm-265 213h28l183-183-28-28-183 183v28Zm169-197-14-14 28 28-14-14Z" />
+    </group>
+</vector>

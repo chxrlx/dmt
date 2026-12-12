@@ -3,12 +3,17 @@ package dev.jyotiraditya.dmt.di
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.room.Room
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
+import dev.jyotiraditya.dmt.data.source.local.memory.PlayHistoryDao
+import dev.jyotiraditya.dmt.data.source.local.memory.SleeveNoteDao
+import dev.jyotiraditya.dmt.data.source.local.memory.TrackMomentDao
+import dev.jyotiraditya.dmt.data.source.local.memory.UserMemoryDatabase
 import dev.jyotiraditya.dmt.library.MusicLibrary
 import javax.inject.Singleton
 
@@ -32,4 +37,23 @@ object DatabaseModule {
                     settingsRepository.setLibraryGeneration(generation)
             },
     )
+
+    @Provides
+    @Singleton
+    fun userMemoryDatabase(@ApplicationContext context: Context): UserMemoryDatabase =
+        Room.databaseBuilder(context, UserMemoryDatabase::class.java, "dmt_user_memory.db")
+            .addMigrations(UserMemoryDatabase.MIGRATION_1_2, UserMemoryDatabase.MIGRATION_2_3)
+            .build()
+
+    @Provides
+    @Singleton
+    fun trackMomentDao(db: UserMemoryDatabase): TrackMomentDao = db.trackMoments()
+
+    @Provides
+    @Singleton
+    fun sleeveNoteDao(db: UserMemoryDatabase): SleeveNoteDao = db.sleeveNotes()
+
+    @Provides
+    @Singleton
+    fun playHistoryDao(db: UserMemoryDatabase): PlayHistoryDao = db.playHistory()
 }

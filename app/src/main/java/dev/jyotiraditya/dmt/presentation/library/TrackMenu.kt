@@ -15,6 +15,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.core.model.Track
+import dev.jyotiraditya.dmt.presentation.common.SleeveNoteSheet
 import dev.jyotiraditya.dmt.ui.components.DmtSheet
 import dev.jyotiraditya.dmt.ui.components.SheetAction
 import dev.jyotiraditya.dmt.ui.components.SheetHeader
@@ -46,8 +47,28 @@ private fun TrackSheet(
     onDismiss: () -> Unit,
 ) {
     var pickingPlaylist by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf(false) }
+    val existingNote by remember(track.id) { viewModel.noteForTrack(track) }
+        .collectAsStateWithLifecycle(null)
     if (pickingPlaylist) {
         PlaylistPickSheet(track, viewModel, onDismiss = onDismiss)
+        return
+    }
+    if (editingNote) {
+        SleeveNoteSheet(
+            title = track.title,
+            subtitle = track.artist,
+            initialBody = existingNote?.body.orEmpty(),
+            onSave = {
+                viewModel.saveTrackNote(track, it)
+                onDismiss()
+            },
+            onDelete = {
+                viewModel.deleteTrackNote(track)
+                onDismiss()
+            },
+            onDismiss = { editingNote = false },
+        )
         return
     }
     val album = viewModel.albumOf(track)
@@ -70,6 +91,13 @@ private fun TrackSheet(
                 viewModel.enqueue(track)
                 dismiss()
             },
+        )
+        SheetAction(
+            DmtIcons.Note,
+            stringResource(
+                if (existingNote != null) R.string.sleeve_note_edit else R.string.sleeve_note_add,
+            ),
+            onClick = { editingNote = true },
         )
         // Playlists are files on the device and can only hold local tracks.
         if (track.path.isNotEmpty()) {

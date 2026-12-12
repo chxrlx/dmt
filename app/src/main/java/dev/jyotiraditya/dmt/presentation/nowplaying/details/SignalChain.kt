@@ -1,7 +1,9 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying.details
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.res.stringResource
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.domain.model.Spec
 
@@ -43,6 +45,51 @@ internal data class Fact(val field: SpecField, val value: String, val changed: B
 /** A stage the sound passes through on its way from the file to the speaker. */
 @Immutable internal data class ChainStage(@param:StringRes val title: Int, val facts: List<Fact>)
 
+/** Localized display labels used when formatting [SpecField] values. */
+@Immutable
+internal data class SpecLabels(
+    val yes: String = "Yes",
+    val no: String = "No",
+    val none: String = "None",
+    val stereo: String = "Stereo",
+    val mono: String = "Mono",
+    val channels: String = "%1\$s channels",
+    val bitDepth: String = "%1\$s-bit",
+    val vendor: String = "Vendor",
+    val platform: String = "Platform",
+    val bundled: String = "Bundled",
+    val offload: String = "Offload",
+    val audioOffload: String = "Audio Offload",
+    val extension: String = "Extension",
+    val speaker: String = "Speaker",
+    val wired: String = "Wired",
+    val unknown: String = "Unknown",
+    val lowLatency: String = "Low-latency",
+    val proAudio: String = "Pro audio",
+)
+
+@Composable
+internal fun rememberSpecLabels(): SpecLabels = SpecLabels(
+    yes = stringResource(R.string.spec_value_yes),
+    no = stringResource(R.string.spec_value_no),
+    none = stringResource(R.string.spec_value_none),
+    stereo = stringResource(R.string.spec_value_stereo),
+    mono = stringResource(R.string.spec_value_mono),
+    channels = stringResource(R.string.spec_value_channels),
+    bitDepth = stringResource(R.string.spec_value_bit_depth),
+    vendor = stringResource(R.string.spec_value_vendor),
+    platform = stringResource(R.string.spec_value_platform),
+    bundled = stringResource(R.string.spec_value_bundled),
+    offload = stringResource(R.string.spec_value_offload),
+    audioOffload = stringResource(R.string.spec_value_audio_offload),
+    extension = stringResource(R.string.spec_value_extension),
+    speaker = stringResource(R.string.spec_value_speaker),
+    wired = stringResource(R.string.spec_value_wired),
+    unknown = stringResource(R.string.spec_value_unknown),
+    lowLatency = stringResource(R.string.spec_value_low_latency),
+    proAudio = stringResource(R.string.spec_value_pro_audio),
+)
+
 private val SIZE_PATTERN = Regex("""([\d.]+)\s*([KMG]B)""", RegexOption.IGNORE_CASE)
 
 private val FILE_FIELDS =
@@ -75,11 +122,16 @@ private val DEVICE_FIELDS =
     )
 
 /** The stages from the track's facts ([tech]) to the output's ([route]), marking resampling. */
-internal fun signalChain(tech: List<Spec>, route: List<Spec>, speed: Float): List<ChainStage> {
-    val file = tech.facts(FILE_FIELDS)
+internal fun signalChain(
+    tech: List<Spec>,
+    route: List<Spec>,
+    speed: Float,
+    labels: SpecLabels = SpecLabels(),
+): List<ChainStage> {
+    val file = tech.facts(FILE_FIELDS, labels)
     val fileValue = file.associate { it.field to it.value }
     val output =
-        route.facts(OUTPUT_FIELDS).map { fact ->
+        route.facts(OUTPUT_FIELDS, labels).map { fact ->
             val source = fileValue[fact.field]
             val resampled =
                 fact.field in setOf(SpecField.SAMPLE_RATE, SpecField.BIT_DEPTH) &&
@@ -91,30 +143,36 @@ internal fun signalChain(tech: List<Spec>, route: List<Spec>, speed: Float): Lis
     return buildList {
         if (file.isNotEmpty()) add(ChainStage(R.string.chain_file, file))
         tech
-            .facts(DECODER_FIELDS)
+            .facts(DECODER_FIELDS, labels)
             .takeIf { it.isNotEmpty() }
             ?.let { add(ChainStage(R.string.chain_decoder, it)) }
         add(ChainStage(R.string.chain_speed, listOf(Fact(SpecField.SPEED, "%.2f×".format(speed)))))
         if (output.isNotEmpty()) add(ChainStage(R.string.chain_output, output))
         route
-            .facts(DEVICE_FIELDS)
+            .facts(DEVICE_FIELDS, labels)
             .takeIf { it.isNotEmpty() }
             ?.let { add(ChainStage(R.string.chain_device, it)) }
     }
 }
 
-private fun List<Spec>.facts(fields: Set<SpecField>): List<Fact> = mapNotNull { spec ->
-    val field = SpecField.of(spec.label)?.takeIf { it in fields } ?: return@mapNotNull null
-    Fact(field, formatValue(field, spec.value))
-}
+private fun List<Spec>.facts(fields: Set<SpecField>, labels: SpecLabels): List<Fact> =
+    mapNotNull { spec ->
+        val field = SpecField.of(spec.label)?.takeIf { it in fields } ?: return@mapNotNull null
+        Fact(field, formatValue(field, spec.value, labels))
+    }
 
 /** A raw value for display, with units spelled out and all-caps words title-cased. */
-internal fun formatValue(field: SpecField, raw: String): String {
+internal fun formatValue(
+    field: SpecField,
+    raw: String,
+    labels: SpecLabels = SpecLabels(),
+): String {
     val value = raw.trim()
     return when (field) {
         SpecField.FORMAT -> value.uppercase()
 
-        SpecField.BIT_DEPTH -> if (value.all(Char::isDigit)) "$value-bit" else value.calmed()
+        SpecField.BIT_DEPTH ->
+            if (value.all(Char::isDigit)) labels.bitDepth.format(value) else value.calmed()
 
         SpecField.SAMPLE_RATE ->
             value.removeSuffix("k").removeSuffix("K").let { if (it != value) "$it kHz" else value }
@@ -125,13 +183,13 @@ internal fun formatValue(field: SpecField, raw: String): String {
             when (value.uppercase()) {
                 "ST",
                 "2",
-                -> "Stereo"
+                -> labels.stereo
 
                 "1",
                 "MONO",
-                -> "Mono"
+                -> labels.mono
 
-                else -> "$value channels"
+                else -> labels.channels.format(value)
             }
 
         SpecField.SIZE ->
@@ -139,7 +197,54 @@ internal fun formatValue(field: SpecField, raw: String): String {
                 "${it.groupValues[1]} ${it.groupValues[2].uppercase()}"
             }
 
-        SpecField.CODEC -> codecName(value)
+        SpecField.CODEC ->
+            when (value.uppercase()) {
+                "AUDIO OFFLOAD" -> labels.audioOffload
+                "NONE" -> labels.none
+                else -> codecName(value)
+            }
+
+        SpecField.HARDWARE,
+        SpecField.GAPLESS,
+        ->
+            when (value.uppercase()) {
+                "YES" -> labels.yes
+                "NO" -> labels.no
+                else -> value.calmed()
+            }
+
+        SpecField.PROVIDER ->
+            when (value.uppercase()) {
+                "VENDOR" -> labels.vendor
+                "PLATFORM" -> labels.platform
+                "BUNDLED" -> labels.bundled
+                "OFFLOAD" -> labels.offload
+                "EXTENSION" -> labels.extension
+                else -> value.calmed()
+            }
+
+        SpecField.ROUTE ->
+            when (value.uppercase()) {
+                "SPEAKER" -> labels.speaker
+                "WIRED" -> labels.wired
+                "UNKNOWN" -> labels.unknown
+                "BLUETOOTH" -> "Bluetooth"
+                "USB" -> "USB"
+                else -> value.calmed()
+            }
+
+        SpecField.MODE ->
+            if (value.equals("NONE", ignoreCase = true)) {
+                labels.none
+            } else {
+                value.split(' ').joinToString(" ") { token ->
+                    when (token.uppercase()) {
+                        "LOW-LATENCY" -> labels.lowLatency
+                        "PRO-AUDIO" -> labels.proAudio
+                        else -> token.calmed()
+                    }
+                }
+            }
 
         SpecField.OUTPUT_PATH ->
             if (

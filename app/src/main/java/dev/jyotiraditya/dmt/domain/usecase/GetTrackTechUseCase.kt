@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.media3.common.Format
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.data.repository.TrackMediaRepository
+import dev.jyotiraditya.dmt.domain.model.ActiveAudioDecoder
 import dev.jyotiraditya.dmt.domain.model.TrackTech
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,8 +15,12 @@ class GetTrackTechUseCase
 constructor(
     private val trackMediaRepository: TrackMediaRepository,
 ) {
-    suspend operator fun invoke(uri: Uri, track: Track?, played: Format?): TrackTech =
-        withContext(Dispatchers.IO) {
-            trackMediaRepository.techSpecs(uri, track, played)
-        }
+    suspend operator fun invoke(
+        uri: Uri,
+        track: Track?,
+        played: Format?,
+        activeDecoder: ActiveAudioDecoder? = null,
+    ): TrackTech = withContext(Dispatchers.IO) {
+        trackMediaRepository.techSpecs(uri, track, played, activeDecoder)
+    }
 }

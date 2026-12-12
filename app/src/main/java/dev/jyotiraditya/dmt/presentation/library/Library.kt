@@ -2,15 +2,26 @@ package dev.jyotiraditya.dmt.presentation.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jyotiraditya.dmt.R
+import dev.jyotiraditya.dmt.presentation.common.SleeveNoteCard
+import dev.jyotiraditya.dmt.presentation.common.SleeveNoteSheet
 import dev.jyotiraditya.dmt.presentation.navigation.Destination
 import dev.jyotiraditya.dmt.presentation.navigation.Shelf
 import dev.jyotiraditya.dmt.ui.components.ScrollMemory
+import dev.jyotiraditya.dmt.ui.components.TextLink
+import dev.jyotiraditya.dmt.ui.theme.Margin
 
 /** The shared-element key of an album's cover, used by its tiles and its page header. */
 internal fun albumCoverKey(id: String): String = "cover:album:$id"
@@ -60,6 +71,27 @@ fun CollectionScreen(
     when (val collection = state.collection) {
         is Collection.OfAlbum ->
             with(collection.album) {
+                var editingNote by remember(id) { mutableStateOf(false) }
+                if (editingNote) {
+                    SleeveNoteSheet(
+                        title = name,
+                        subtitle = artist,
+                        initialBody = state.albumNote?.body.orEmpty(),
+                        onSave = { viewModel.saveAlbumNote(this, it) },
+                        onDelete = { viewModel.deleteAlbumNote(this) },
+                        onDismiss = { editingNote = false },
+                    )
+                }
+                val badge =
+                    if (state.completedCount > 0) {
+                        pluralStringResource(
+                            R.plurals.album_completed_count,
+                            state.completedCount,
+                            state.completedCount,
+                        )
+                    } else {
+                        null
+                    }
                 TracksDetail(
                     title = name,
                     meta = artist,
@@ -69,6 +101,41 @@ fun CollectionScreen(
                     actions = viewModel,
                     navigation = navigation,
                     coverKey = albumCoverKey(id),
+                    badge = badge,
+                    noteKeys = state.noteKeys,
+                    headAction = { ink ->
+                        if (tracks.isNotEmpty()) {
+                            TextLink(
+                                label = stringResource(R.string.album_mode_title),
+                                color = ink,
+                                onClick = { viewModel.playInAlbumMode(this) },
+                            )
+                        }
+                        TextLink(
+                            label =
+                                stringResource(
+                                    if (state.albumNote != null) {
+                                        R.string.sleeve_note_edit_short
+                                    } else {
+                                        R.string.sleeve_note_add_short
+                                    },
+                                ),
+                            color = ink,
+                            onClick = { editingNote = true },
+                        )
+                    },
+                    headerExtra =
+                        state.albumNote?.let { note ->
+                            {
+                                SleeveNoteCard(
+                                    heading = stringResource(R.string.sleeve_note_album_heading),
+                                    note = note,
+                                    emptyPrompt = stringResource(R.string.sleeve_note_album_empty),
+                                    onClick = { editingNote = true },
+                                    modifier = Modifier.padding(horizontal = Margin).padding(top = 14.dp),
+                                )
+                            }
+                        },
                 )
             }
 
@@ -89,6 +156,7 @@ fun CollectionScreen(
                     nowPlayingId = state.nowPlayingId,
                     actions = viewModel,
                     navigation = navigation,
+                    noteKeys = state.noteKeys,
                 )
             }
 
@@ -102,6 +170,7 @@ fun CollectionScreen(
                     nowPlayingId = state.nowPlayingId,
                     actions = viewModel,
                     navigation = navigation,
+                    noteKeys = state.noteKeys,
                 )
             }
 

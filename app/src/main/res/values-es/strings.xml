@@ -1,0 +1,655 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation -->
+    <string name="nav_listen">Escuchar</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_back">Atrás</string>
+
+    <!-- Library tabs -->
+    <string name="library_tab_tracks">Canciones</string>
+    <string name="library_tab_albums">Álbumes</string>
+    <string name="library_tab_artists">Artistas</string>
+    <string name="library_tab_genres">Géneros</string>
+    <string name="library_tab_folders">Carpetas</string>
+    <string name="library_tab_playlists">Listas</string>
+
+    <!-- Android Auto -->
+    <string name="auto_tracks">Canciones</string>
+    <string name="auto_albums">Álbumes</string>
+    <string name="auto_artists">Artistas</string>
+    <string name="auto_folders">Carpetas</string>
+    <string name="auto_shuffle">Aleatorio</string>
+    <string name="auto_repeat">Repetir</string>
+
+    <!-- Collections -->
+    <string name="collection_genre">Género</string>
+    <string name="collection_playlist">Lista</string>
+
+    <!-- Counts -->
+    <string name="count_tracks_none">Sin canciones</string>
+    <plurals name="count_tracks">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
+    <plurals name="count_albums">
+        <item quantity="one">%1$d álbum</item>
+        <item quantity="other">%1$d álbumes</item>
+    </plurals>
+    <plurals name="count_plays">
+        <item quantity="one">%1$d reproducción</item>
+        <item quantity="other">%1$d reproducciones</item>
+    </plurals>
+
+    <!-- Home -->
+    <string name="home_greeting_morning">Buenos días</string>
+    <string name="home_greeting_afternoon">Buenas tardes</string>
+    <string name="home_greeting_evening">Buenas noches</string>
+    <string name="home_greeting_night">Madrugada</string>
+    <string name="home_greeting_together">%1$s juntos, %2$s hasta ahora.</string>
+    <plurals name="home_greeting_waiting">
+        <item quantity="one">%1$d canción esperando a ser escuchada.</item>
+        <item quantity="other">%1$d canciones esperando a ser escuchadas.</item>
+    </plurals>
+    <string name="home_shuffle_all">Reproducir en aleatorio</string>
+    <string name="home_see_library">Toda la biblioteca</string>
+    <string name="home_on_repeat">En repetición</string>
+    <string name="home_recent">Agregadas recientemente</string>
+    <string name="home_artists">Tus artistas</string>
+    <string name="home_most_played">Más escuchadas</string>
+    <string name="home_not_heard">Aún sin escuchar</string>
+    <string name="home_empty_title">Nada por aquí todavía</string>
+    <string name="home_empty_action">Elige una fuente</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="home_customize">Personalizar</string>
+    <string name="home_customize_title">Pantalla de inicio</string>
+    <string name="home_customize_signature">Tu firma</string>
+    <string name="home_customize_name_label">Tu nombre</string>
+    <string name="home_customize_name_hint">Opcional, aparece en el saludo</string>
+    <string name="home_customize_tagline_label">Frase personal</string>
+    <string name="home_customize_tagline_hint">Una línea corta debajo del saludo</string>
+    <string name="home_customize_sections">Secciones</string>
+    <string name="home_customize_sections_hint">Muestra, oculta o reordena los estantes en Escuchar.</string>
+    <string name="home_customize_move_up">Subir</string>
+    <string name="home_customize_move_down">Bajar</string>
+    <string name="home_customize_reset">Restablecer</string>
+    <string name="home_customize_all_hidden">Todas las secciones están ocultas.</string>
+    <string name="home_customize_show_sections">Personalizar inicio</string>
+    <string name="home_section_on_repeat">En repetición / Recientes</string>
+    <string name="home_section_most_played">Más escuchadas</string>
+    <string name="home_section_artists">Tus artistas</string>
+    <string name="home_section_not_heard">Aún sin escuchar</string>
+    <string name="crate_title">Hojear discos</string>
+    <string name="crate_subtitle">Saca una pila de discos al azar de tu estantería</string>
+    <string name="crate_play_album">Reproducir álbum</string>
+    <string name="crate_open_album">Ver álbum</string>
+    <string name="crate_reshuffle">Sacar otros discos</string>
+    <string name="crate_prev">Disco anterior</string>
+    <string name="crate_next">Siguiente disco</string>
+    <string name="crate_badge_unheard">Sin escuchar</string>
+    <string name="crate_badge_rediscover">De tu estantería</string>
+    <string name="crate_counter">%1$d / %2$d</string>
+    <string name="crate_meta">%1$s · %2$s</string>
+
+    <!-- Search -->
+    <string name="search_hint">Canciones, álbumes, artistas</string>
+    <string name="search_clear">Borrar búsqueda</string>
+    <string name="search_no_match_title">Sin resultados</string>
+    <string name="search_no_match_body">Nada en tu biblioteca coincide con “%1$s”.</string>
+
+    <!-- Library -->
+    <string name="library_scanning">Leyendo tu biblioteca</string>
+    <string name="library_empty_local">No se encontraron canciones en este dispositivo. Vuelve a escanear desde Ajustes o cambia de fuente.</string>
+    <string name="library_scan_failed_local">No se pudo leer la música de este dispositivo. Revisa los permisos y vuelve a escanear.</string>
+    <string name="library_cue_tag">Cue</string>
+    <string name="library_cue_from">De un archivo cue</string>
+
+    <!-- Sort -->
+    <string name="sort_by">Ordenar por %1$s</string>
+    <string name="sort_sheet_title">Ordenar canciones por</string>
+    <string name="sort_title">Título</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_date_added">Fecha de agregado</string>
+    <string name="sort_date_modified">Fecha de modificación</string>
+    <string name="sort_recent">Recientes</string>
+
+    <!-- Playlists -->
+    <string name="playlist_empty">Aún no hay listas. Crea una para un momento, un viaje o alguien especial.</string>
+    <string name="playlist_new_title">Nueva lista</string>
+    <string name="playlist_name_hint">Ponle un nombre</string>
+    <string name="playlist_create">Crear</string>
+    <string name="playlist_add">Agregar</string>
+    <string name="playlist_remove">Quitar de la lista</string>
+    <string name="playlist_add_tracks_title">Agregar canciones</string>
+    <string name="playlist_pick_title">Agregar a lista</string>
+    <string name="playlist_pick_empty">Aún no hay listas. Crea una en Biblioteca.</string>
+
+    <!-- Track actions -->
+    <string name="action_play">Reproducir</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_play_next">Reproducir a continuación</string>
+    <string name="action_add_to_queue">Agregar a la cola</string>
+    <string name="action_add_to_playlist">Agregar a lista</string>
+    <string name="action_go_to_album">Ir al álbum</string>
+    <string name="action_go_to_artist">Ir al artista</string>
+    <string name="action_queue">Cola</string>
+    <string name="notice_queued">Agregada a la cola: %1$s</string>
+    <string name="notice_playing_next">A continuación: %1$s</string>
+
+    <!-- Player -->
+    <string name="player_tab_playing">Reproduciendo</string>
+    <string name="player_tab_details">Detalles</string>
+    <string name="player_close">Cerrar reproductor</string>
+    <string name="player_play">Reproducir</string>
+    <string name="player_pause">Pausar</string>
+    <string name="player_next">Siguiente</string>
+    <string name="player_previous">Anterior</string>
+    <string name="player_shuffle">Aleatorio</string>
+    <string name="player_repeat">Repetir</string>
+    <string name="player_lyrics">Letras</string>
+    <string name="player_track_info">Sobre esta canción</string>
+    <string name="player_seek_back_10s">−10 s</string>
+    <string name="player_seek_forward_10s">+10 s</string>
+    <string name="quality_lossless">Sin pérdida</string>
+    <string name="quality_hi_res">Hi-Res sin pérdida</string>
+    <string name="quality_dolby">Dolby</string>
+    <string name="quality_dolby_atmos">Dolby Atmos</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_title">Temporizador</string>
+    <string name="sleep_off">Desactivado</string>
+    <string name="sleep_hour">1 hora</string>
+    <string name="sleep_song_end">Fin de la canción</string>
+    <string name="sleep_minutes">%1$d min</string>
+    <string name="sleep_on_left">Activo · faltan %1$d min</string>
+    <string name="sleep_on_song_end">Activo · hasta terminar la canción</string>
+    <string name="sleep_stops_at">Se detiene a las %1$s</string>
+    <string name="sleep_stops_after_song">Se detiene tras la canción que suena a las %1$s</string>
+    <string name="sleep_stops_at_song_end">Se detiene al terminar esta canción</string>
+    <string name="sleep_start">Iniciar temporizador · %1$s</string>
+    <string name="sleep_update">Actualizar temporizador · %1$s</string>
+    <string name="sleep_turn_off">Apagar</string>
+    <string name="sleep_finish_song">Terminar la canción</string>
+    <string name="sleep_finish_song_hint">Espera a que acabe la canción y baja el volumen poco a poco</string>
+    <string name="sleep_fades_hint">Baja el volumen gradualmente en los últimos 10 segundos</string>
+    <string name="sleep_shorter">Menos tiempo</string>
+    <string name="sleep_longer">Más tiempo</string>
+
+    <!-- Playback speed -->
+    <string name="speed_title">Velocidad de reproducción</string>
+    <string name="speed_slower">Más lento</string>
+    <string name="speed_faster">Más rápido</string>
+    <string name="speed_reset">Volver a velocidad normal</string>
+    <string name="speed_normal">Normal</string>
+    <string name="speed_song_length">Esta canción: %1$s → %2$s</string>
+    <string name="speed_keep_pitch">Conservar tono</string>
+    <string name="speed_keep_pitch_hint">Si lo desactivas, las velocidades rápidas sonarán más agudas</string>
+
+    <!-- Queue -->
+    <string name="queue_title">A continuación</string>
+    <plurals name="queue_up_next">
+        <item quantity="one">A continuación · %1$d canción</item>
+        <item quantity="other">A continuación · %1$d canciones</item>
+    </plurals>
+    <string name="queue_remove">Quitar de la cola</string>
+    <string name="queue_clear">Limpiar</string>
+    <string name="queue_empty_title">Nada en la cola</string>
+    <string name="queue_empty_body">Elige Reproducir a continuación o Agregar a la cola en cualquier canción, álbum o lista para verla aquí.</string>
+    <string name="queue_reorder">Arrastra para reordenar</string>
+    <string name="queue_shuffled_hint">Desactiva el modo aleatorio para reordenar.</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_none_title">Aún sin letra</string>
+    <string name="lyrics_none_body">Esta canción no tiene letra en la fuente actual. Elige otra fuente o búscala en línea en LRCLIB o lrc.red.</string>
+    <string name="lyrics_source_title">Fuente de letras</string>
+    <string name="lyrics_fetching">Buscando</string>
+    <string name="lyrics_from">Fuente: %1$s</string>
+    <string name="lyrics_romanized">Romanizada</string>
+    <string name="lyrics_source_embedded">Incrustada</string>
+    <string name="lyrics_source_embedded_hint">Guardada dentro de las etiquetas de la canción</string>
+    <string name="lyrics_source_local">Archivo local</string>
+    <string name="lyrics_source_local_hint">Un archivo .ttml, .lrc o .txt junto a la canción</string>
+    <string name="lyrics_source_lrclib">LRCLIB</string>
+    <string name="lyrics_source_lrclib_hint">Obtenida de lrclib.net</string>
+    <string name="lyrics_source_lrc_red">lrc.red</string>
+    <string name="lyrics_source_lrc_red_hint">Obtenida de lrc.red, sincronizada por palabra cuando es posible</string>
+    <string name="lyrics_source_missing">Ninguna</string>
+    <string name="lyrics_source_tap">Toca para buscar</string>
+    <string name="lyrics_source_none_online">No se encontró nada</string>
+    <string name="lyrics_source_unreachable">Sin conexión</string>
+    <string name="lyrics_timing_word">Por palabra</string>
+    <string name="lyrics_timing_line">Por línea</string>
+    <string name="lyrics_timing_plain">Texto plano</string>
+
+    <!-- Track fields -->
+    <string name="track_field_title">Título</string>
+    <string name="track_field_artist">Artista</string>
+    <string name="track_field_album">Álbum</string>
+    <string name="track_field_genre">Género</string>
+    <string name="track_field_length">Duración</string>
+    <string name="track_field_location">Ubicación</string>
+
+    <!-- Track details -->
+    <string name="chain_file">Archivo</string>
+    <string name="chain_decoder">Decodificador</string>
+    <string name="chain_speed">Velocidad</string>
+    <string name="chain_output">Salida</string>
+    <string name="chain_device">Dispositivo</string>
+    <string name="spec_format">Formato</string>
+    <string name="spec_bit_depth">Profundidad de bits</string>
+    <string name="spec_sample_rate">Frecuencia de muestreo</string>
+    <string name="spec_channels">Canales</string>
+    <string name="spec_bitrate">Tasa de bits</string>
+    <string name="spec_vbr">Tasa de bits variable</string>
+    <string name="spec_gapless">Sin pausas</string>
+    <string name="spec_size">Tamaño</string>
+    <string name="spec_codec">Códec</string>
+    <string name="spec_hardware">Hardware</string>
+    <string name="spec_provider">Proveedor</string>
+    <string name="spec_instance">Instancia</string>
+    <string name="spec_output_path">Ruta</string>
+    <string name="spec_buffer">Búfer</string>
+    <string name="spec_mode">Modo</string>
+    <string name="spec_route">Vía</string>
+    <string name="spec_device">Dispositivo</string>
+    <string name="spec_rates">Frecuencias soportadas</string>
+    <string name="spec_encodings">Codificaciones</string>
+    <string name="spec_speed">Reproduciendo a</string>
+    <string name="spec_value_yes">Sí</string>
+    <string name="spec_value_no">No</string>
+    <string name="spec_value_none">Ninguno</string>
+    <string name="spec_value_stereo">Estéreo</string>
+    <string name="spec_value_mono">Mono</string>
+    <string name="spec_value_channels">%1$s canales</string>
+    <string name="spec_value_bit_depth">%1$s bits</string>
+    <string name="spec_value_vendor">Fabricante</string>
+    <string name="spec_value_platform">Plataforma</string>
+    <string name="spec_value_bundled">Integrado</string>
+    <string name="spec_value_offload">Descarga directa</string>
+    <string name="spec_value_audio_offload">Descarga de audio</string>
+    <string name="spec_value_extension">Extensión</string>
+    <string name="spec_value_speaker">Altavoz</string>
+    <string name="spec_value_wired">Cableado</string>
+    <string name="spec_value_unknown">Desconocido</string>
+    <string name="spec_value_low_latency">Baja latencia</string>
+    <string name="spec_value_pro_audio">Audio Pro</string>
+
+    <!-- Playback errors and notifications -->
+    <string name="playback_error">Reproducción detenida: %1$s</string>
+    <string name="playback_unsupported">Este dispositivo no tiene decodificador para %1$s</string>
+    <string name="notification_channel_playback">Reproducción</string>
+    <string name="notification_resume_title">No se pudo iniciar la reproducción</string>
+    <string name="notification_resume_text">Android bloqueó el inicio de la reproducción en segundo plano. Toca para abrir dmt y presiona reproducir.</string>
+
+    <!-- Settings -->
+    <string name="settings_section_playback">Reproducción</string>
+    <string name="settings_section_look">Apariencia</string>
+    <string name="settings_section_library">Biblioteca</string>
+    <string name="settings_section_about">Acerca de</string>
+    <string name="settings_volume_levelling">Nivelación de volumen</string>
+    <string name="settings_volume_levelling_hint">Iguala la sonoridad entre canciones</string>
+    <string name="settings_stop_on_dismiss">Detener al cerrar</string>
+    <string name="settings_stop_on_dismiss_hint">Termina la reproducción cuando deslizas para cerrar dmt</string>
+    <string name="settings_equalizer">Ecualizador</string>
+    <string name="settings_gestures_haptics">Gestos y háptica</string>
+    <string name="settings_gestures_summary_on">Activos</string>
+    <string name="settings_gestures_summary_off">Desactivados</string>
+    <string name="settings_haptics">Háptica mecánica</string>
+    <string name="settings_haptics_hint">Respuesta táctil nítida en controles y gestos</string>
+    <string name="settings_cover_swipe">Deslizar portada para cambiar</string>
+    <string name="settings_cover_swipe_hint">Desliza la portada a los lados para pista anterior o siguiente</string>
+    <string name="settings_cover_double_tap">Doble toque para saltar ±10 s</string>
+    <string name="settings_cover_double_tap_hint">Toca dos veces a la izquierda o derecha de la portada para saltar 10 segundos</string>
+    <string name="settings_cover_long_press">Mantener presionada la portada</string>
+    <string name="cover_long_press_lyrics">Abrir letras</string>
+    <string name="cover_long_press_details">Abrir detalles</string>
+    <string name="cover_long_press_queue">Abrir cola</string>
+    <string name="cover_long_press_off">No hacer nada</string>
+    <string name="settings_accent">Color de énfasis</string>
+    <string name="settings_player_style">Estilo del reproductor</string>
+    <string name="settings_ambient_scene">Escena ambiental</string>
+    <string name="settings_waveform_seekbar">Barra con forma de onda</string>
+    <string name="settings_waveform_seekbar_hint">Muestra la silueta acústica real en canciones locales</string>
+    <string name="settings_language">Idioma</string>
+    <string name="language_system">Predeterminado del sistema</string>
+    <string name="language_system_hint">Sigue el idioma de tu dispositivo</string>
+    <string name="settings_home_screen">Pantalla de inicio</string>
+    <string name="settings_home_sections_count">%1$d/%2$d visibles</string>
+    <string name="settings_animated_art">Portadas animadas</string>
+    <string name="settings_animated_art_hint">Reproduce portadas animadas cuando el álbum las tenga</string>
+    <string name="settings_animated_art_info">Las portadas animadas provienen de un servicio en línea. Se transmiten cada vez que se reproducen y nunca se guardan en tu dispositivo, por lo que consumen datos cada vez. Desactívalo para mantener las portadas fijas y sin conexión.</string>
+    <string name="settings_romanized_lyrics">Letras romanizadas</string>
+    <string name="settings_romanized_lyrics_hint">Muestra las letras en alfabeto latino cuando estén disponibles</string>
+    <string name="settings_singer_colors">Colores por cantante</string>
+    <string name="settings_singer_colors_hint">Asigna su propio color a cada cantante en un dueto, o deja toda la letra en blanco</string>
+    <string name="settings_rescan">Volver a escanear biblioteca</string>
+    <string name="settings_rescan_scanning">Escaneando…</string>
+    <string name="settings_rescan_up_to_date">Al día</string>
+    <string name="settings_rescan_just_now">justo ahora</string>
+    <plurals name="settings_rescan_added">
+        <item quantity="one">%1$d nueva</item>
+        <item quantity="other">%1$d nuevas</item>
+    </plurals>
+    <plurals name="settings_rescan_removed">
+        <item quantity="one">%1$d quitada</item>
+        <item quantity="other">%1$d quitadas</item>
+    </plurals>
+    <string name="info_button_description">Acerca de %1$s</string>
+
+    <!-- Accent -->
+    <string name="accent_green">Verde</string>
+    <string name="accent_blue">Azul</string>
+    <string name="accent_red">Rojo</string>
+    <string name="accent_orange">Naranja</string>
+    <string name="accent_purple">Morado</string>
+    <string name="accent_mono">Blanco y negro</string>
+    <string name="accent_wallpaper">Fondo de pantalla</string>
+    <string name="accent_wallpaper_hint">Se adapta a los colores de tu dispositivo</string>
+    <string name="accent_cover">Portada del álbum</string>
+    <string name="accent_cover_hint">Cambia según la canción que suena</string>
+
+    <!-- Estilo del reproductor -->
+    <string name="player_style_classic">Clásico</string>
+    <string name="player_style_classic_hint">Color de portada a pantalla completa y carátula cuadrada</string>
+    <string name="player_style_vinyl">Vinilo</string>
+    <string name="player_style_vinyl_hint">Disco giratorio que sale de la funda al reproducir</string>
+    <string name="player_style_editorial">Editorial</string>
+    <string name="player_style_editorial_hint">Lámina enmarcada con número de catálogo y ficha técnica</string>
+    <string name="player_style_atmosphere">Atmósfera</string>
+    <string name="player_style_atmosphere_hint">Lienzo nocturno con luces ambientales en movimiento</string>
+
+    <!-- Escena ambiental -->
+    <string name="ambient_scene_none">Ninguna</string>
+    <string name="ambient_scene_none_hint">Sin clima ni efectos cósmicos en el reproductor</string>
+    <string name="ambient_scene_storm">Tormenta eléctrica</string>
+    <string name="ambient_scene_storm_hint">Lluvia con salpicaduras en la interfaz, relámpagos y chispas</string>
+    <string name="ambient_scene_nebula">Nebulosa cósmica</string>
+    <string name="ambient_scene_nebula_hint">Nubes de gas teñidas por la portada con estrellas brillantes</string>
+    <string name="ambient_scene_rainy_chill">Lluvia chill</string>
+    <string name="ambient_scene_rainy_chill_hint">Llovizna nocturna suave con luces bokeh y gotas en el cristal</string>
+    <string name="ambient_scene_sunlit">Hora dorada</string>
+    <string name="ambient_scene_sunlit_hint">Haces de luz solar diagonal con motas suspendidas</string>
+    <string name="ambient_scene_embers">Brasas nocturnas</string>
+    <string name="ambient_scene_embers_hint">Calor de hoguera con chispas suaves ascendiendo alrededor</string>
+    <string name="ambient_scene_snowfall">Nieve silenciosa</string>
+    <string name="ambient_scene_snowfall_hint">Bruma lunar con copos lentos posándose en la interfaz</string>
+
+    <!-- Library folders -->
+    <string name="folders_title">Carpetas de la biblioteca</string>
+    <string name="folders_hint">Desactiva una carpeta para ocultar sus canciones de tu biblioteca. No se borra nada.</string>
+    <string name="folders_all_shown">Todas visibles</string>
+    <string name="folders_hidden">Ocultas</string>
+    <string name="folders_storage_root">Almacenamiento interno</string>
+    <plurals name="folders_hidden_count">
+        <item quantity="one">%1$d oculta</item>
+        <item quantity="other">%1$d ocultas</item>
+    </plurals>
+
+    <!-- About -->
+    <string name="brand_dear_music">Querida música,</string>
+    <string name="brand_thanks">gracias.</string>
+    <string name="about_version">Versión</string>
+    <string name="about_developer">Creado por</string>
+    <string name="about_credit_name">Jyotiraditya Panda</string>
+    <string name="licenses_title">Licencias de código abierto</string>
+    <string name="licenses_hint">dmt es software libre bajo licencia GNU GPL v3, construido con el trabajo mostrado abajo. Toca uno para leer su licencia.</string>
+    <string name="licenses_bundled">Incluido en dmt</string>
+    <string name="licenses_libraries">Bibliotecas</string>
+    <string name="licenses_material_symbols_detail">Íconos · Licencia Apache 2.0</string>
+    <string name="licenses_ffmpeg_detail">Decodificadores de audio, con el decodificador AC-4 de Paul B Mahol de librempeg · GNU GPL v3</string>
+    <string name="licenses_plus_jakarta_sans_detail">Tipografía · SIL Open Font License 1.1</string>
+    <string name="licenses_jellyfin_icon_detail">Ícono de fuente, por los colaboradores de Jellyfin · CC BY-SA 4.0</string>
+    <string name="licenses_navidrome_logo_detail">Ícono de fuente, por los colaboradores de Navidrome · GNU GPL v3</string>
+
+    <!-- Source kinds -->
+    <string name="source_kind_local">Este dispositivo</string>
+
+    <!-- Sources -->
+    <string name="sources_title">Fuentes</string>
+    <string name="sources_hint">De dónde proviene tu música. Cambia cuando quieras.</string>
+    <string name="sources_add">Agregar una fuente</string>
+    <string name="sources_add_hint">Agrega todas las que quieras, incluso dos del mismo tipo.</string>
+    <string name="sources_signed_out">Sesión cerrada</string>
+    <string name="sources_edit">Editar</string>
+    <string name="sources_disconnect">Desconectar</string>
+    <string name="sources_session_ended">Se cerró tu sesión en %1$s. Vuelve a iniciar sesión en Fuentes.</string>
+
+    <!-- Source form -->
+    <string name="source_form_title_connect">Conectar %1$s</string>
+    <string name="source_form_title_edit">Editar %1$s</string>
+    <string name="source_form_title_sign_in">Iniciar sesión en %1$s</string>
+    <string name="source_form_name_label">Nombre</string>
+    <string name="source_form_name_hint">Ponle un nombre, como Casa</string>
+    <string name="source_form_address_label">Dirección del servidor</string>
+    <string name="source_form_username_label">Usuario</string>
+    <string name="source_form_username_hint">Tu usuario</string>
+    <string name="source_form_password_label">Contraseña</string>
+    <string name="source_form_password_hint">Tu contraseña</string>
+    <string name="source_form_password_keep">Déjalo vacío para mantener la sesión</string>
+    <string name="source_form_connect">Conectar</string>
+    <string name="source_form_connecting">Conectando…</string>
+    <string name="source_form_save">Guardar</string>
+    <string name="source_form_cancel">Cancelar</string>
+    <string name="source_form_remove">Quitar</string>
+    <string name="source_form_error_missing">Completa primero la dirección del servidor, el usuario y la contraseña.</string>
+    <string name="source_form_error_unreachable">No se pudo conectar con el servidor. Revisa la dirección y tu conexión.</string>
+    <string name="source_form_error_rejected">El servidor no aceptó ese usuario o contraseña.</string>
+    <string name="source_form_error_token_unsupported">Este servidor no acepta inicio de sesión por token, necesario para que dmt nunca guarde tu contraseña.</string>
+
+    <!-- Fields -->
+    <string name="field_password_show">Mostrar contraseña</string>
+    <string name="field_password_hide">Ocultar contraseña</string>
+
+    <!-- Permissions -->
+    <string name="permissions_title">Permisos</string>
+    <string name="permissions_hint">Los permisos concedidos solo pueden revocarse desde los ajustes del sistema.</string>
+    <string name="permissions_allow">Permitir</string>
+    <string name="permissions_allow_music">Permitir acceso a la música</string>
+    <string name="permissions_open_settings">Abrir ajustes</string>
+    <string name="permissions_manage">Administrar</string>
+    <string name="permission_audio_title">Música y audio</string>
+    <string name="permission_audio_reason">Leer los archivos de audio guardados en este dispositivo.</string>
+    <string name="permission_audio_denied">Sin este permiso, la música de este dispositivo queda fuera de tu biblioteca.</string>
+    <string name="permission_notifications_title">Notificaciones</string>
+    <string name="permission_notifications_reason">Mostrar controles de reproducción fuera de la app.</string>
+    <string name="permission_notifications_denied">Sin este permiso la música igual suena, pero sin controles en las notificaciones.</string>
+    <string name="permission_files_title">Todos los archivos</string>
+    <string name="permission_files_reason">Leer archivos cue y archivos de letras guardados junto a tus canciones.</string>
+    <string name="permission_files_denied">Sin este permiso, los álbumes cue se reproducen como una sola pista larga y se omiten las letras locales junto a tus canciones.</string>
+    <string name="permission_network_title">Red local</string>
+    <string name="permission_network_reason">Conectarse a un servidor multimedia en tu red local.</string>
+    <string name="permission_network_denied">Sin este permiso, un servidor en tu red local no puede conectarse.</string>
+
+    <!-- Setup -->
+    <string name="setup_stage_hello">Hola</string>
+    <string name="setup_stage_access">Acceso</string>
+    <string name="setup_stage_source">Fuente</string>
+    <string name="setup_stage_ready">Listo</string>
+    <string name="setup_begin">Comenzar</string>
+    <string name="setup_back">Atrás</string>
+    <string name="setup_next">Siguiente</string>
+    <string name="setup_hello_body">Un reproductor para la música que ya es tuya. Sin cuentas, sin anuncios, sin telemetría. Cuatro pasos cortos y entras.</string>
+    <string name="setup_access_title">Deja que dmt la escuche</string>
+    <string name="setup_access_body">Un permiso para leer la música de este dispositivo. Los demás son opcionales.</string>
+    <string name="setup_access_required">Sin acceso a música y audio, la música de este dispositivo quedará fuera de tu biblioteca. Puedes permitirlo después en Ajustes.</string>
+    <string name="setup_source_title">Dónde vive</string>
+    <string name="setup_source_body">Elige dónde está tu biblioteca. Puedes cambiar cuando quieras.</string>
+    <string name="setup_source_local_detail">Archivos guardados en este dispositivo</string>
+    <string name="setup_signed_in">Sesión iniciada en %1$s. Puedes agregar más servidores en Ajustes cuando quieras.</string>
+    <string name="setup_ready_title">Todo listo.</string>
+    <string name="setup_ready_body">Todo esto se puede cambiar después en Ajustes.</string>
+    <string name="setup_ready_source">Música de: %1$s.</string>
+    <string name="setup_start">Empezar a escuchar</string>
+
+    <!-- Modo Álbum -->
+    <string name="album_mode_title">Modo álbum</string>
+    <string name="album_mode_short">LP</string>
+    <string name="album_mode_hint">Bloquea el aleatorio, protege contra saltos y divide la cola por disco y lado</string>
+    <string name="album_mode_on">Activo</string>
+    <string name="album_mode_off">Desactivado</string>
+    <string name="album_mode_started_notice">Modo álbum: %1$s</string>
+    <string name="album_mode_enabled_notice">Modo álbum activado</string>
+    <string name="album_mode_disabled_notice">Modo álbum desactivado</string>
+    <string name="album_mode_shuffle_locked">El modo aleatorio permanece bloqueado en Modo álbum</string>
+    <string name="album_mode_completed_notice">Álbum completado: %1$s</string>
+    <string name="album_mode_play_from_start">Escuchar desde la pista 1</string>
+    <string name="album_mode_track_progress">Pista %1$d de %2$d</string>
+    <string name="album_mode_queue_hint">Orden del álbum fijo · Toca dos veces una pista para saltar a ella</string>
+    <string name="album_mode_turn_off">Desactivar</string>
+    <string name="album_mode_skip_next_guard">Modo álbum · Toca Siguiente de nuevo para saltar</string>
+    <string name="album_mode_skip_prev_guard">Modo álbum · Toca Anterior de nuevo para regresar</string>
+    <string name="album_mode_skip_confirm">Saltar</string>
+    <string name="album_mode_jump_guard">Modo álbum · Toca de nuevo para saltar a %1$s</string>
+    <string name="album_mode_jump_confirm">Ir</string>
+    <string name="album_section_disc">Disco %1$d</string>
+    <string name="album_section_disc_side">Disco %1$d · %2$s</string>
+    <string name="album_section_side_short">Lado %1$s</string>
+    <string name="album_section_disc_side_short">D%1$d · %2$s</string>
+    <string name="album_side_a">Lado A</string>
+    <string name="album_side_b">Lado B</string>
+    <string name="album_completed_section">Álbumes completados</string>
+    <string name="album_completed_empty">Escucha un álbum completo sin saltar pistas para registrarlo aquí.</string>
+    <string name="album_completed_none">Ninguno aún</string>
+    <string name="settings_album_mode">Modo álbum</string>
+    <string name="settings_album_mode_hint">Escucha de principio a fin sin aleatorio, con protección de saltos y divisores</string>
+    <string name="settings_completed_albums">Álbumes completados</string>
+    <plurals name="album_completed_count">
+        <item quantity="one">Completado %1$d vez</item>
+        <item quantity="other">Completado %1$d veces</item>
+    </plurals>
+    <plurals name="album_completed_albums_summary">
+        <item quantity="one">%1$d álbum (%2$d×)</item>
+        <item quantity="other">%1$d álbumes (%2$d×)</item>
+    </plurals>
+
+    <!-- Perfiles por dispositivo -->
+    <string name="settings_output_profiles">Perfiles por dispositivo de salida</string>
+    <string name="output_profiles_title">Perfiles de salida</string>
+    <string name="output_profiles_off">Desactivados</string>
+    <string name="output_profiles_none">Ninguno guardado</string>
+    <string name="output_profiles_enable">Perfiles automáticos por dispositivo</string>
+    <string name="output_profiles_enable_hint">Cambia velocidad y ReplayGain automáticamente al cambiar de salida de audio</string>
+    <string name="output_profiles_auto_save">Recordar cambios por salida</string>
+    <string name="output_profiles_auto_save_hint">Guarda ajustes de velocidad, tono y nivelación para el dispositivo activo</string>
+    <string name="output_profiles_current_heading">Salida activa</string>
+    <string name="output_profiles_save_current">Guardar salida actual</string>
+    <string name="output_profiles_saved_section">Dispositivos guardados</string>
+    <string name="output_profiles_empty">Aún no hay perfiles guardados. Conecta audífonos, un DAC USB o guarda la salida actual arriba.</string>
+    <string name="output_profiles_active_badge">ACTIVO</string>
+    <string name="output_profiles_gain_on">ReplayGain</string>
+    <string name="output_profiles_keep_pitch_on">Conservar tono</string>
+    <string name="output_profiles_pitch_shifts">Tono variable</string>
+    <string name="output_profiles_remove">Eliminar perfil</string>
+    <string name="output_profile_notice">Perfil · %1$s: %2$s</string>
+    <string name="output_profile_notice_with_gain">Perfil · %1$s: %2$s · ReplayGain</string>
+    <string name="output_profile_saved_notice">Perfil guardado para %1$s</string>
+    <string name="output_device_speaker">Altavoz del teléfono</string>
+    <string name="output_device_wired">Audífonos con cable</string>
+    <string name="output_device_usb">Audio USB</string>
+    <string name="output_device_bluetooth">Audio Bluetooth</string>
+    <string name="output_device_other">Salida externa</string>
+    <plurals name="output_profiles_saved_count">
+        <item quantity="one">%1$d guardado</item>
+        <item quantity="other">%1$d guardados</item>
+    </plurals>
+
+    <!-- Momentos, versos, bucle A-B y tarjeta -->
+    <string name="moments_title">Momentos y A–B</string>
+    <string name="moments_saved_section">Momentos y versos guardados</string>
+    <string name="moments_empty">Aún no hay momentos ni versos en esta canción. Guarda uno arriba o mantén presionado un verso.</string>
+    <string name="moment_saved_notice">Momento guardado</string>
+    <string name="verse_saved_notice">Verso guardado</string>
+    <string name="moment_default_label">Momento favorito</string>
+    <string name="moment_loop_default_label">Bucle A–B</string>
+    <string name="verse_default_label">Verso guardado</string>
+    <string name="moment_preset_bridge">Puente</string>
+    <string name="moment_preset_solo">Solo</string>
+    <string name="moment_preset_chorus">Coro</string>
+    <string name="moment_preset_drop">Drop</string>
+    <string name="moment_preset_outro">Final</string>
+    <string name="moment_label_field">Etiqueta</string>
+    <string name="moment_label_hint">Ej. Solo de guitarra, El puente…</string>
+    <string name="moment_save_at">Guardar momento en %1$s</string>
+    <string name="moment_delete">Eliminar momento</string>
+    <string name="ab_loop_section">Bucle A–B</string>
+    <string name="ab_loop_chip_active">A→B</string>
+    <string name="ab_loop_chip_armed">A…</string>
+    <string name="ab_loop_active_meta">Repitiendo %1$s → %2$s</string>
+    <string name="ab_loop_armed_meta">Punto A fijado en %1$s</string>
+    <string name="ab_loop_set_a">Fijar A</string>
+    <string name="ab_loop_set_b">Fijar B</string>
+    <string name="ab_loop_point_a_value">A · %1$s</string>
+    <string name="ab_loop_point_b_value">B · %1$s</string>
+    <string name="ab_loop_clear">Limpiar</string>
+    <string name="ab_loop_save_moment">Guardar fragmento A–B como momento</string>
+    <string name="lyrics_capture_verse">Elegir verso</string>
+    <string name="verse_action_save">Guardar verso</string>
+    <string name="verse_action_share">Compartir tarjeta</string>
+    <string name="verse_action_loop">Repetir esta línea (A–B)</string>
+    <string name="share_card_title">Tarjeta compartible</string>
+    <string name="share_card_badge_verse">Verso guardado</string>
+    <string name="share_card_badge_loop">Fragmento A–B</string>
+    <string name="share_card_badge_moment">Momento guardado</string>
+    <string name="share_card_share">Compartir tarjeta PNG</string>
+    <string name="share_card_save_gallery">Guardar en Pictures/DMT</string>
+    <string name="share_card_chooser_title">Compartir tarjeta musical</string>
+    <string name="share_card_saved_notice">Tarjeta guardada en Pictures/DMT</string>
+    <string name="share_card_error_notice">No se pudo exportar la imagen</string>
+
+    <!-- Notas en la funda -->
+    <string name="sleeve_note_album_heading">Nota en la funda del álbum</string>
+    <string name="sleeve_note_track_heading">Nota en la funda de la canción</string>
+    <string name="sleeve_note_section_title">Notas en la funda</string>
+    <string name="sleeve_note_add">Escribir nota en la funda</string>
+    <string name="sleeve_note_edit">Editar nota en la funda</string>
+    <string name="sleeve_note_add_short">Nota en funda</string>
+    <string name="sleeve_note_edit_short">Editar nota</string>
+    <string name="sleeve_note_album_empty">Toca para anotar un recuerdo o apunte en la funda de este disco…</string>
+    <string name="sleeve_note_track_empty">Toca para escribir una nota personal sobre esta canción…</string>
+    <string name="sleeve_note_placeholder">Escribe una idea, historia o apunte de escucha…</string>
+    <string name="sleeve_note_save">Guardar nota</string>
+    <string name="sleeve_note_delete">Borrar nota</string>
+    <string name="sleeve_note_saved_notice">Nota en la funda guardada</string>
+    <string name="sleeve_note_deleted_notice">Nota en la funda borrada</string>
+    <string name="sleeve_notes_filter_all">Todos</string>
+    <string name="sleeve_notes_filter_annotated">Con notas (%1$d)</string>
+    <string name="sleeve_notes_diary_link">Notas</string>
+    <string name="sleeve_notes_diary_title">Discos y pistas anotados</string>
+    <string name="sleeve_notes_diary_empty">Aún no hay notas en la funda.</string>
+    <string name="sleeve_notes_kind_album">Álbum</string>
+    <string name="sleeve_notes_kind_track">Pista</string>
+
+    <!-- Tu cápsula -->
+    <string name="capsule_title">Tu cápsula</string>
+    <string name="capsule_subtitle">100% privada y guardada localmente en tu teléfono</string>
+    <string name="capsule_settings_value">100% local</string>
+    <string name="capsule_period_month">30 días</string>
+    <string name="capsule_period_year">1 año</string>
+    <string name="capsule_period_all">Todo</string>
+    <string name="capsule_export_card">Exportar tarjeta resumen</string>
+    <string name="capsule_card_footer">dmt · 100% local</string>
+    <string name="capsule_empty_title">Aún sin sesiones registradas.</string>
+    <string name="capsule_empty_body">Reproduce algunas canciones para construir aquí tu reloj musical, obsesiones, ADN de calidad y desglose por dispositivo.</string>
+    <string name="capsule_variety_summary">%1$d artistas · %2$d canciones</string>
+    <string name="capsule_clock_title">Reloj musical</string>
+    <string name="capsule_phase_morning">Mañana (06–11h)</string>
+    <string name="capsule_phase_afternoon">Tarde (12–17h)</string>
+    <string name="capsule_phase_evening">Noche (18–22h)</string>
+    <string name="capsule_phase_late_night">Madrugada (23–05h)</string>
+    <string name="capsule_top_artists">Artistas más escuchados</string>
+    <string name="capsule_top_tracks">Obsesiones del periodo</string>
+    <string name="capsule_forgotten_gems">Joyas olvidadas</string>
+    <string name="capsule_forgotten_gems_empty">Canciones que repetiste varias veces y llevas 14+ días sin poner aparecerán aquí.</string>
+    <string name="capsule_forgotten_meta">%1$d× · hace %2$d d</string>
+    <string name="capsule_quality_dna">ADN de calidad</string>
+    <string name="capsule_tier_atmos">Dolby Atmos</string>
+    <string name="capsule_tier_dolby">Dolby</string>
+    <string name="capsule_tier_hires">Hi-Res Lossless</string>
+    <string name="capsule_tier_lossless">Lossless</string>
+    <string name="capsule_tier_lossy">Comprimido</string>
+    <string name="capsule_device_dna">Por dispositivo de salida</string>
+    <plurals name="capsule_sessions_summary">
+        <item quantity="one">%1$d reproducción · %2$d%% completado</item>
+        <item quantity="other">%1$d reproducciones · %2$d%% completado</item>
+    </plurals>
+</resources>

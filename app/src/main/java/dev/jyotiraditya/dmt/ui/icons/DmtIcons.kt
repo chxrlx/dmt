@@ -38,4 +38,7 @@ object DmtIcons {
     val Show = R.drawable.ic_show
     val Hide = R.drawable.ic_hide
     val Device = R.drawable.ic_device
+    val Bookmark = R.drawable.ic_bookmark
+    val Share = R.drawable.ic_share
+    val Note = R.drawable.ic_note
 }

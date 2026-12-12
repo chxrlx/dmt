@@ -10,11 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.jyotiraditya.dmt.ui.icons.DmtIcons
 import dev.jyotiraditya.dmt.ui.theme.Ink
 import dev.jyotiraditya.dmt.ui.theme.Surface2
+import dev.jyotiraditya.dmt.util.DmtHaptics
+import dev.jyotiraditya.dmt.util.LocalHapticsEnabled
 
 /** A value between minus and plus blocks that step once per tap and repeat while held. */
 @Composable
@@ -30,8 +33,13 @@ fun Stepper(
     onValueClick: (() -> Unit)? = null,
 ) {
     val step by rememberUpdatedState(onStep)
+    val view = LocalView.current
+    val haptics = LocalHapticsEnabled.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
-        StepBlock(icon = DmtIcons.Minus, label = lessLabel, enabled = canLess) { step(-1) }
+        StepBlock(icon = DmtIcons.Minus, label = lessLabel, enabled = canLess) {
+            DmtHaptics.detent(view, haptics)
+            step(-1)
+        }
         Text(
             text = value,
             style = MaterialTheme.typography.displaySmall,
@@ -42,13 +50,22 @@ fun Stepper(
                 Modifier.weight(1f)
                     .then(
                         if (onValueClick != null) {
-                            Modifier.pressable(onClick = onValueClick, label = valueLabel)
+                            Modifier.pressable(
+                                onClick = {
+                                    DmtHaptics.click(view, haptics)
+                                    onValueClick()
+                                },
+                                label = valueLabel,
+                            )
                         } else {
                             Modifier
                         },
                     ),
         )
-        StepBlock(icon = DmtIcons.Plus, label = moreLabel, enabled = canMore) { step(1) }
+        StepBlock(icon = DmtIcons.Plus, label = moreLabel, enabled = canMore) {
+            DmtHaptics.detent(view, haptics)
+            step(1)
+        }
     }
 }
 

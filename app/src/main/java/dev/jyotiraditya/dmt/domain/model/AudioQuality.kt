@@ -41,6 +41,9 @@ enum class AudioQuality {
     }
 }
 
+/** The audio decoder ExoPlayer initialized for playback, or hardware offload when bypassed. */
+data class ActiveAudioDecoder(val name: String? = null, val offload: Boolean = false)
+
 data class TrackTech(val specs: List<Spec>, val quality: AudioQuality?) {
     companion object {
         val None = TrackTech(emptyList(), null)

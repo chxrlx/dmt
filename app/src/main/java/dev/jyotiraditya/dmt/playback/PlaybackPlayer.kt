@@ -14,12 +14,13 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 
 private const val SEEK_HOLD_STEP_MS = 5_000L
 
-/** The music player: bundled decoders first, offload where supported, focus and noisy handled. */
+/** The music player: platform/vendor decoders first with bundled fallback, offload where supported. */
 @OptIn(UnstableApi::class)
 internal fun Context.buildMusicPlayer(dataSourceFactory: DataSource.Factory): ExoPlayer {
     val renderers =
         DefaultRenderersFactory(this)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setEnableDecoderFallback(true)
     val offload =
         AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)

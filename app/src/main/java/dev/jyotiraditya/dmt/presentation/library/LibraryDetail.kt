@@ -3,6 +3,7 @@ package dev.jyotiraditya.dmt.presentation.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.domain.model.Artist
 import dev.jyotiraditya.dmt.domain.model.asCredit
+import dev.jyotiraditya.dmt.domain.model.trackNoteKey
 import dev.jyotiraditya.dmt.presentation.common.TrackListActions
 import dev.jyotiraditya.dmt.presentation.main.LocalContentBottom
 import dev.jyotiraditya.dmt.presentation.nowplaying.rememberWantsPlayback
@@ -61,6 +63,7 @@ internal fun DetailHead(
     actions: TrackListActions,
     modifier: Modifier = Modifier,
     coverKey: Any? = null,
+    badge: String? = null,
     action: (@Composable (Color) -> Unit)? = null,
 ) {
     val seed = tracks.firstOrNull()
@@ -109,9 +112,18 @@ internal fun DetailHead(
             color = ink,
             modifier = Modifier.padding(top = 2.dp),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        if (!badge.isNullOrBlank()) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.copy(alpha = 0.78f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(top = 20.dp),
         ) {
             if (tracks.isNotEmpty()) {
@@ -148,11 +160,28 @@ internal fun TracksDetail(
     actions: TrackListActions,
     navigation: TrackMenuNavigation,
     coverKey: Any? = null,
+    badge: String? = null,
+    noteKeys: Set<String> = emptySet(),
+    headAction: (@Composable (Color) -> Unit)? = null,
+    headerExtra: (@Composable () -> Unit)? = null,
 ) {
     val openTrackMenu = rememberTrackMenu(navigation)
     val playing = rememberWantsPlayback()
     LazyColumn(contentPadding = PaddingValues(bottom = LocalContentBottom.current)) {
-        item { DetailHead(title, meta, tracks, actions, coverKey = coverKey) }
+        item {
+            DetailHead(
+                title = title,
+                meta = meta,
+                tracks = tracks,
+                actions = actions,
+                coverKey = coverKey,
+                badge = badge,
+                action = headAction,
+            )
+        }
+        if (headerExtra != null) {
+            item { headerExtra() }
+        }
         item { Spacer(modifier = Modifier.height(12.dp)) }
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
             TrackRow(
@@ -171,6 +200,7 @@ internal fun TracksDetail(
                     } else {
                         null
                     },
+                hasNote = trackNoteKey(track) in noteKeys,
                 onClick = { actions.play(tracks, index) },
                 onLongClick = { openTrackMenu(track) },
             )

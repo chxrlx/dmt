@@ -4,17 +4,21 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -27,14 +31,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.core.model.Track
+import dev.jyotiraditya.dmt.domain.model.LibrarySnapshot
 import dev.jyotiraditya.dmt.domain.model.LibrarySort
+import dev.jyotiraditya.dmt.domain.model.SleeveNote
+import dev.jyotiraditya.dmt.domain.model.SleeveNoteTarget
+import dev.jyotiraditya.dmt.domain.model.albumHasAnyNote
+import dev.jyotiraditya.dmt.domain.model.filterAnnotatedAlbums
+import dev.jyotiraditya.dmt.domain.model.trackNoteKey
 import dev.jyotiraditya.dmt.presentation.main.LocalContentBottom
 import dev.jyotiraditya.dmt.presentation.navigation.Destination
 import dev.jyotiraditya.dmt.presentation.navigation.Shelf
@@ -43,6 +55,7 @@ import dev.jyotiraditya.dmt.presentation.settings.display
 import dev.jyotiraditya.dmt.ui.components.ChoiceRow
 import dev.jyotiraditya.dmt.ui.components.CollectionRow
 import dev.jyotiraditya.dmt.ui.components.CoverTile
+import dev.jyotiraditya.dmt.ui.components.DmtIcon
 import dev.jyotiraditya.dmt.ui.components.DmtSheet
 import dev.jyotiraditya.dmt.ui.components.EmptyState
 import dev.jyotiraditya.dmt.ui.components.RowPlaceholders
@@ -51,10 +64,16 @@ import dev.jyotiraditya.dmt.ui.components.SheetHeader
 import dev.jyotiraditya.dmt.ui.components.TextLink
 import dev.jyotiraditya.dmt.ui.components.TrackRow
 import dev.jyotiraditya.dmt.ui.components.WordTabs
+import dev.jyotiraditya.dmt.ui.components.WordToggle
+import dev.jyotiraditya.dmt.ui.components.pressable
+import dev.jyotiraditya.dmt.ui.icons.DmtIcons
 import dev.jyotiraditya.dmt.ui.motion.sharedElement
 import dev.jyotiraditya.dmt.ui.theme.Ground
+import dev.jyotiraditya.dmt.ui.theme.Ink
+import dev.jyotiraditya.dmt.ui.theme.LocalAccent
 import dev.jyotiraditya.dmt.ui.theme.Margin
 import dev.jyotiraditya.dmt.ui.theme.Muted
+import dev.jyotiraditya.dmt.ui.theme.Surface2
 
 private val SearchTileWidth = 140.dp
 
@@ -128,6 +147,27 @@ internal fun Shelf(
     }
 
     if (shelf == Shelf.ALBUMS && state.library.albums.isNotEmpty()) {
+        var onlyAnnotated by rememberSaveable { mutableStateOf(false) }
+        var viewingDiary by rememberSaveable { mutableStateOf(false) }
+        val annotatedAlbums =
+            remember(results.albums, state.noteKeys) {
+                filterAnnotatedAlbums(results.albums, state.noteKeys)
+            }
+        val activeFilter = onlyAnnotated && state.noteKeys.isNotEmpty()
+        val shownAlbums = if (activeFilter) annotatedAlbums else results.albums
+
+        if (viewingDiary) {
+            SleeveDiarySheet(
+                notes = state.allNotes,
+                library = state.library,
+                onOpenAlbum = { albumId ->
+                    viewingDiary = false
+                    onOpen(Destination.Album(albumId))
+                },
+                onDismiss = { viewingDiary = false },
+            )
+        }
+
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -140,12 +180,49 @@ internal fun Shelf(
                     bottom = LocalContentBottom.current,
                 ),
         ) {
-            items(results.albums, key = { it.id }) { album ->
+            if (state.noteKeys.isNotEmpty()) {
+                item(key = "note_filter", span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            WordToggle(
+                                label = stringResource(R.string.sleeve_notes_filter_all),
+                                on = !activeFilter,
+                                onClick = { onlyAnnotated = false },
+                                field = Ground,
+                            )
+                            WordToggle(
+                                label =
+                                    stringResource(
+                                        R.string.sleeve_notes_filter_annotated,
+                                        annotatedAlbums.size,
+                                    ),
+                                on = activeFilter,
+                                onClick = { onlyAnnotated = !onlyAnnotated },
+                                field = Ground,
+                            )
+                        }
+                        TextLink(
+                            label = stringResource(R.string.sleeve_notes_diary_link),
+                            onClick = { viewingDiary = true },
+                        )
+                    }
+                }
+            }
+            items(shownAlbums, key = { it.id }) { album ->
                 CoverTile(
                     cover = album.tracks.firstOrNull(),
                     title = album.name,
                     subtitle = album.artist,
                     titleLines = 2,
+                    hasNote = albumHasAnyNote(album, state.noteKeys),
                     onClick = { onOpen(Destination.Album(album.id)) },
                     onLongClick = { actions = album.name to album.tracks },
                     coverModifier = Modifier.sharedElement(albumCoverKey(album.id)),
@@ -256,6 +333,7 @@ private fun LazyListScope.tracks(
             meta = trackSummary(track),
             current = track.id.toString() == state.nowPlayingId,
             playing = playing,
+            hasNote = trackNoteKey(track) in state.noteKeys,
             onClick = { viewModel.play(shown, index) },
             onLongClick = { openTrackMenu(track) },
             modifier = Modifier.animateItem(),
@@ -315,6 +393,7 @@ private fun LazyListScope.results(
             meta = trackSummary(track),
             current = track.id.toString() == state.nowPlayingId,
             playing = playing,
+            hasNote = trackNoteKey(track) in state.noteKeys,
             onClick = { viewModel.play(results.tracks, index) },
             onLongClick = { openTrackMenu(track) },
         )
@@ -350,6 +429,104 @@ private fun SortSheet(
                         dismiss()
                     },
                 )
+            }
+        }
+    }
+}
+
+/** Quick index of every personal sleeve note across albums and tracks. */
+@Composable
+private fun SleeveDiarySheet(
+    notes: List<SleeveNote>,
+    library: LibrarySnapshot,
+    onOpenAlbum: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DmtSheet(onDismiss = onDismiss) {
+        SheetHeader(title = stringResource(R.string.sleeve_notes_diary_title))
+        if (notes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.sleeve_notes_diary_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Muted,
+                modifier = Modifier.padding(horizontal = Margin, vertical = 8.dp),
+            )
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                items(notes, key = { it.targetKey }) { note ->
+                    val albumId =
+                        when (note.targetType) {
+                            SleeveNoteTarget.ALBUM -> note.targetKey.removePrefix("album:")
+                            SleeveNoteTarget.TRACK -> {
+                                val rawKey = note.targetKey.removePrefix("track:")
+                                library.tracks.firstOrNull { trackNoteKey(it) == "track:$rawKey" }
+                                    ?.let { library.albumOf(it)?.id }
+                            }
+                        }?.takeIf { library.album(it) != null }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = Margin, vertical = 6.dp)
+                                .background(Surface2)
+                                .then(
+                                    if (albumId != null) {
+                                        Modifier.pressable(
+                                            onClick = {
+                                                dismiss()
+                                                onOpenAlbum(albumId)
+                                            },
+                                            sink = 0.985f,
+                                            label = note.title,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            DmtIcon(
+                                icon = DmtIcons.Note,
+                                tint = LocalAccent.current.highlight,
+                                size = 14.dp,
+                            )
+                            Text(
+                                text =
+                                    stringResource(
+                                        if (note.targetType == SleeveNoteTarget.ALBUM) {
+                                            R.string.sleeve_notes_kind_album
+                                        } else {
+                                            R.string.sleeve_notes_kind_track
+                                        },
+                                    ) + " · " + note.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (note.subtitle.isNotBlank()) {
+                            Text(
+                                text = note.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = note.body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Ink,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }

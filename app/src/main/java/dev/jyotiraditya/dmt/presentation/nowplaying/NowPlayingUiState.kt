@@ -2,6 +2,8 @@ package dev.jyotiraditya.dmt.presentation.nowplaying
 
 import dev.jyotiraditya.dmt.core.common.UiText
 import dev.jyotiraditya.dmt.core.model.Track
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
+import dev.jyotiraditya.dmt.domain.model.AlbumCompletion
 import dev.jyotiraditya.dmt.domain.model.AudioQuality
 import dev.jyotiraditya.dmt.domain.model.Cover
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
@@ -9,7 +11,9 @@ import dev.jyotiraditya.dmt.domain.model.LibrarySnapshot
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.QueueEntry
 import dev.jyotiraditya.dmt.domain.model.SleepState
+import dev.jyotiraditya.dmt.domain.model.SleeveNote
 import dev.jyotiraditya.dmt.domain.model.Spec
+import dev.jyotiraditya.dmt.domain.model.TrackMoment
 import dev.jyotiraditya.lyrics.Lyrics
 
 /** The lyrics of the track playing, and what each source has for it. */
@@ -26,6 +30,15 @@ data class LyricsState(
     val showingFrom: LyricsSource? = null,
 )
 
+/** Acoustic silhouette state for the expanded player's seek bar. */
+sealed interface WaveformState {
+    data object Unavailable : WaveformState
+
+    data object Loading : WaveformState
+
+    data class Ready(val bars: List<Float>) : WaveformState
+}
+
 data class NowPlayingUiState(
     val nowPlayingId: String? = null,
     /** The library track playing, or null when nothing is or the library does not hold it. */
@@ -41,6 +54,7 @@ data class NowPlayingUiState(
     val fault: UiText? = null,
     val cover: Cover = Cover.Loading,
     val animatedArtUrl: String? = null,
+    val waveform: WaveformState = WaveformState.Unavailable,
     val tech: List<Spec> = emptyList(),
     val quality: AudioQuality? = null,
     /** Where the audio goes: the output device and its format. */
@@ -49,6 +63,11 @@ data class NowPlayingUiState(
     val sleep: SleepState = SleepState(),
     val settings: DmtSettings = DmtSettings(),
     val library: LibrarySnapshot = LibrarySnapshot(),
+    val completedAlbums: Map<String, AlbumCompletion> = emptyMap(),
+    val abLoop: AbLoopState = AbLoopState(),
+    val moments: List<TrackMoment> = emptyList(),
+    val trackNote: SleeveNote? = null,
+    val albumNote: SleeveNote? = null,
     val notice: UiText? = null,
     val error: UiText? = null,
 )

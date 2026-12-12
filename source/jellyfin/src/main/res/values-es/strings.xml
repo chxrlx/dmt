@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_jellyfin_line">Tu servidor multimedia Jellyfin</string>
+    <string name="source_jellyfin_setup">Tu propio servidor. Iniciarás sesión a continuación.</string>
+    <string name="source_jellyfin_no_tracks">No se encontraron canciones en tu servidor Jellyfin. Vuelve a escanear desde Ajustes o cambia de fuente.</string>
+    <string name="source_jellyfin_scan_failed">No se pudo conectar con tu servidor Jellyfin. Revisa la conexión y vuelve a escanear.</string>
+    <string name="source_jellyfin_wrong_kind">Esa dirección no parece ser un servidor Jellyfin.</string>
+</resources>

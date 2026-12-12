@@ -27,6 +27,7 @@ data class AppUiState(
     val loaded: Boolean = false,
     val setupDone: Boolean = false,
     val accent: AccentColor = AccentColor.GREEN,
+    val hapticsEnabled: Boolean = true,
 )
 
 /** What the whole app shows: setup or the main screen, its accent, and the notices at its foot. */
@@ -88,4 +89,5 @@ private fun stateOf(settings: DmtSettings?) = AppUiState(
     loaded = settings != null,
     setupDone = settings?.setupDone == true,
     accent = settings?.accent ?: AccentColor.GREEN,
+    hapticsEnabled = settings?.hapticsEnabled ?: true,
 )

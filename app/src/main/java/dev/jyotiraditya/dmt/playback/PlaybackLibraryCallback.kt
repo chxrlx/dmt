@@ -17,6 +17,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
 import dev.jyotiraditya.dmt.domain.model.LibrarySnapshot
 import dev.jyotiraditya.dmt.util.resolveQueue
 import dev.jyotiraditya.dmt.util.toMediaItem
@@ -34,8 +35,10 @@ internal class PlaybackLibraryCallback(
     private val browseTree: MediaBrowseTree,
     private val preferences: PreferencesRepository,
     private val sleepTimer: SleepTimer,
+    private val abLoopController: AbLoopController,
     private val library: suspend () -> LibrarySnapshot,
     private val onQueueReplaced: () -> Unit,
+    private val onAlbumModeSet: (Boolean) -> Unit,
 ) : MediaLibrarySession.Callback {
 
     override fun onConnect(
@@ -45,6 +48,8 @@ internal class PlaybackLibraryCallback(
         val commands =
             MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(PlaybackCommands.SLEEP_SET)
+                .add(PlaybackCommands.ALBUM_MODE_SET)
+                .add(PlaybackCommands.AB_LOOP_SET)
                 .build()
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
             .setAvailableSessionCommands(commands)
@@ -56,15 +61,29 @@ internal class PlaybackLibraryCallback(
         controller: MediaSession.ControllerInfo,
         customCommand: SessionCommand,
         args: Bundle,
-    ): ListenableFuture<SessionResult> {
-        if (customCommand.customAction != PlaybackCommands.SLEEP_SET.customAction) {
-            return super.onCustomCommand(session, controller, customCommand, args)
+    ): ListenableFuture<SessionResult> = when (customCommand.customAction) {
+        PlaybackCommands.SLEEP_SET.customAction -> {
+            sleepTimer.set(
+                endAt = args.getLong(PlaybackCommands.KEY_END_AT),
+                finishSong = args.getBoolean(PlaybackCommands.KEY_FINISH_SONG),
+            )
+            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
-        sleepTimer.set(
-            endAt = args.getLong(PlaybackCommands.KEY_END_AT),
-            finishSong = args.getBoolean(PlaybackCommands.KEY_FINISH_SONG),
-        )
-        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+
+        PlaybackCommands.ALBUM_MODE_SET.customAction -> {
+            onAlbumModeSet(args.getBoolean(PlaybackCommands.KEY_ALBUM_MODE))
+            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        PlaybackCommands.AB_LOOP_SET.customAction -> {
+            val mediaId = args.getString(PlaybackCommands.KEY_AB_MEDIA_ID)
+            val startMs = args.getLong(PlaybackCommands.KEY_AB_START_MS, -1L).takeIf { it >= 0L }
+            val endMs = args.getLong(PlaybackCommands.KEY_AB_END_MS, -1L).takeIf { it >= 0L }
+            abLoopController.set(AbLoopState(mediaId = mediaId, startMs = startMs, endMs = endMs))
+            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        else -> super.onCustomCommand(session, controller, customCommand, args)
     }
 
     override fun onGetLibraryRoot(

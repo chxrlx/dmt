@@ -41,10 +41,37 @@ val KEY_ACCENT = stringPreferencesKey("accent")
 val KEY_JELLYFIN_DEVICE_ID = stringPreferencesKey("jellyfin_device_id")
 val KEY_SOURCES = stringPreferencesKey("sources")
 val KEY_ACTIVE_SOURCE = stringPreferencesKey("active_source")
+val KEY_GREETING_NAME = stringPreferencesKey("greeting_name")
+val KEY_GREETING_TAGLINE = stringPreferencesKey("greeting_tagline")
+val KEY_HOME_ORDER = stringPreferencesKey("home_order")
+val KEY_HIDDEN_HOME_SECTIONS = stringSetPreferencesKey("hidden_home_sections")
+val KEY_HAPTICS = booleanPreferencesKey("haptics_enabled")
+val KEY_COVER_SWIPE_SKIP = booleanPreferencesKey("cover_swipe_skip")
+val KEY_COVER_DOUBLE_TAP_SEEK = booleanPreferencesKey("cover_double_tap_seek")
+val KEY_COVER_LONG_PRESS = stringPreferencesKey("cover_long_press")
+val KEY_PLAYER_STYLE = stringPreferencesKey("player_style")
+val KEY_AMBIENT_SCENE = stringPreferencesKey("ambient_scene")
+val KEY_WAVEFORM_SEEK_BAR = booleanPreferencesKey("waveform_seek_bar")
+val KEY_ALBUM_MODE = booleanPreferencesKey("album_mode")
+val KEY_COMPLETED_ALBUMS = stringPreferencesKey("completed_albums")
+val KEY_OUTPUT_PROFILES_ENABLED = booleanPreferencesKey("output_profiles_enabled")
+val KEY_OUTPUT_PROFILES_AUTO_SAVE = booleanPreferencesKey("output_profiles_auto_save")
+val KEY_OUTPUT_PROFILES = stringPreferencesKey("output_profiles")
+
+/**
+ * Reads [key] only when the stored value has type [T], returning null if absent or stored under
+ * a different type by an older version of the app (such as the legacy integer "accent" key).
+ */
+internal inline fun <reified T> Preferences.safeGet(key: Preferences.Key<T>): T? =
+    asMap()[key] as? T
+
+/** Reads a string set at [key], returning null if absent or stored under a different type. */
+internal fun Preferences.safeGetStringSet(key: Preferences.Key<Set<String>>): Set<String>? =
+    (asMap()[key] as? Set<*>)?.filterIsInstance<String>()?.toSet()
 
 /** The stored value at [key] read as [T], or null when absent or unreadable. */
 internal inline fun <reified T> Preferences.decoded(key: Preferences.Key<String>): T? =
-    this[key]?.let {
+    safeGet(key)?.let {
         try {
             StoreJson.decodeFromString<T>(it)
         } catch (_: IllegalArgumentException) {

@@ -73,19 +73,31 @@ internal fun MiniPlayer(
     player: Player,
     field: Color,
     coverHidden: Boolean,
+    collapseProgress: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     var width by remember { mutableIntStateOf(0) }
     val progress = rememberProgressStateWithTickCount(player, totalTickCount = width)
     val next = rememberNextButtonState(player)
     val progressColor = if (field.inkOn() == Ink) LocalAccent.current.highlight else field
+    val contentExitModifier =
+        Modifier.graphicsLayer {
+            val exit = transitionSegment(collapseProgress(), 0f, 0.34f)
+            alpha = 1f - exit
+            translationY = -12.dp.toPx() * exit
+            val scale = 1f - 0.03f * exit
+            scaleX = scale
+            scaleY = scale
+        }
     Column(modifier = modifier.fillMaxWidth().navigationBarsPadding()) {
         FillBar(
             fraction = { progress.currentPositionProgress },
             color = progressColor,
             track = Surface2,
             height = ProgressHeight,
-            modifier = Modifier.onSizeChanged { width = it.width },
+            modifier =
+                Modifier.onSizeChanged { width = it.width }
+                    .graphicsLayer { alpha = 1f - transitionSegment(collapseProgress(), 0f, 0.16f) },
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -98,7 +110,12 @@ internal fun MiniPlayer(
                 modifier =
                     Modifier.size(CoverSize).graphicsLayer { alpha = if (coverHidden) 0f else 1f },
             )
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Column(
+                modifier =
+                    Modifier.weight(1f)
+                        .then(contentExitModifier)
+                        .padding(horizontal = 12.dp),
+            ) {
                 AnimatedContent(
                     targetState = state.title,
                     transitionSpec = {
@@ -122,15 +139,20 @@ internal fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            PlayPauseTap(player = player, ink = Ink, size = 56.dp, iconSize = 30.dp)
-            IconTap(
-                icon = DmtIcons.Next,
-                description = stringResource(R.string.player_next),
-                onClick = next::onClick,
-                enabled = next.isEnabled,
-                size = 56.dp,
-                iconSize = 28.dp,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = contentExitModifier,
+            ) {
+                PlayPauseTap(player = player, ink = Ink, size = 56.dp, iconSize = 30.dp)
+                IconTap(
+                    icon = DmtIcons.Next,
+                    description = stringResource(R.string.player_next),
+                    onClick = next::onClick,
+                    enabled = next.isEnabled,
+                    size = 56.dp,
+                    iconSize = 28.dp,
+                )
+            }
         }
     }
 }

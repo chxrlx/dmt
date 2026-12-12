@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jyotiraditya.dmt.util.lingering
+import dev.jyotiraditya.lyrics.LyricLine
 import dev.jyotiraditya.lyrics.Lyrics
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
@@ -44,7 +45,10 @@ internal fun LyricsView(
     durationMs: Long,
     romanized: Boolean,
     colors: LyricColors,
+    captureMode: Boolean,
+    savedVerses: Set<String>,
     onSeek: (Float) -> Unit,
+    onSelectVerse: (LyricLine) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -81,18 +85,21 @@ internal fun LyricsView(
     ) {
         items(lyrics.lines) { line ->
             val seekable = lyrics.synced && durationMs > 0 && line.startMs >= 0
+            val saved = line.text.trim().lowercase() in savedVerses
             LyricLineView(
                 line = line,
                 position = position,
                 synced = lyrics.synced,
                 romanized = romanized,
                 colors = colors,
+                saved = saved,
                 onSeek =
-                    if (seekable) {
-                        { onSeek((line.startMs.toFloat() / durationMs).coerceIn(0f, 1f)) }
-                    } else {
-                        null
+                    when {
+                        line.interlude -> null
+                        captureMode || !seekable -> { { onSelectVerse(line) } }
+                        else -> { { onSeek((line.startMs.toFloat() / durationMs).coerceIn(0f, 1f)) } }
                     },
+                onSelectVerse = if (!line.interlude) ({ onSelectVerse(line) }) else null,
             )
         }
     }

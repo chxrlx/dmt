@@ -57,6 +57,50 @@ enum class AccentColor {
     COVER,
 }
 
+/** What holding the cover in the expanded player opens. */
+enum class CoverLongPressAction {
+    LYRICS,
+    DETAILS,
+    QUEUE,
+    OFF,
+}
+
+/** Visual presentation style of the expanded player ("listening table"). */
+enum class PlayerStyle {
+    CLASSIC,
+    VINYL,
+    EDITORIAL,
+    ATMOSPHERE,
+}
+
+/** Optional live ambient environment layered behind and around the expanded player. */
+enum class AmbientScene {
+    NONE,
+    STORM,
+    NEBULA,
+    RAINY_CHILL,
+    SUNLIT,
+    EMBERS,
+    SNOWFALL,
+}
+
+/** A shelf shown on the Listen home screen, in user-chosen order. */
+enum class HomeSection {
+    ON_REPEAT,
+    MOST_PLAYED,
+    ARTISTS,
+    NOT_HEARD,
+    ;
+
+    companion object {
+        val DEFAULT_ORDER: List<HomeSection> = entries
+    }
+}
+
+/** Deduplicates [order] and appends any missing [HomeSection] entries in default order. */
+fun normalizeHomeOrder(order: List<HomeSection>): List<HomeSection> =
+    (order.distinct() + HomeSection.entries).distinct()
+
 data class DmtSettings(
     val accent: AccentColor = AccentColor.GREEN,
     val normalizeVolume: Boolean = false,
@@ -76,6 +120,20 @@ data class DmtSettings(
     val sources: List<ServerSource> = emptyList(),
     /** The [ServerSource.id] of the source in use, or null for this device. */
     val activeSource: String? = null,
+    val greetingName: String = "",
+    val greetingTagline: String = "",
+    val homeOrder: List<HomeSection> = HomeSection.DEFAULT_ORDER,
+    val hiddenHomeSections: Set<HomeSection> = emptySet(),
+    val hapticsEnabled: Boolean = true,
+    val coverSwipeSkip: Boolean = true,
+    val coverDoubleTapSeek: Boolean = true,
+    val coverLongPress: CoverLongPressAction = CoverLongPressAction.LYRICS,
+    val playerStyle: PlayerStyle = PlayerStyle.CLASSIC,
+    val ambientScene: AmbientScene = AmbientScene.NONE,
+    val waveformSeekBar: Boolean = true,
+    val albumMode: Boolean = false,
+    val outputProfilesEnabled: Boolean = true,
+    val outputProfilesAutoSave: Boolean = true,
 ) {
     /** The signed-in server in use, or null while music comes from this device. */
     val server: ServerSource?

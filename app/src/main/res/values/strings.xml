@@ -61,6 +61,36 @@
     <string name="home_not_heard">Not heard yet</string>
     <string name="home_empty_title">Nothing here yet</string>
     <string name="home_empty_action">Choose a source</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
+    <string name="home_customize">Customize</string>
+    <string name="home_customize_title">Home screen</string>
+    <string name="home_customize_signature">Your signature</string>
+    <string name="home_customize_name_label">Your name</string>
+    <string name="home_customize_name_hint">Optional, shown in the greeting</string>
+    <string name="home_customize_tagline_label">Personal note</string>
+    <string name="home_customize_tagline_hint">A short line under your greeting</string>
+    <string name="home_customize_sections">Sections</string>
+    <string name="home_customize_sections_hint">Show, hide or reorder the shelves on Listen.</string>
+    <string name="home_customize_move_up">Move up</string>
+    <string name="home_customize_move_down">Move down</string>
+    <string name="home_customize_reset">Reset</string>
+    <string name="home_customize_all_hidden">All sections are hidden.</string>
+    <string name="home_customize_show_sections">Customize home</string>
+    <string name="home_section_on_repeat">On repeat / Recently added</string>
+    <string name="home_section_most_played">Most played</string>
+    <string name="home_section_artists">Your artists</string>
+    <string name="home_section_not_heard">Not heard yet</string>
+    <string name="crate_title">Crate digging</string>
+    <string name="crate_subtitle">Flip through a random stack of records</string>
+    <string name="crate_play_album">Play album</string>
+    <string name="crate_open_album">View album</string>
+    <string name="crate_reshuffle">Pull another stack</string>
+    <string name="crate_prev">Previous record</string>
+    <string name="crate_next">Next record</string>
+    <string name="crate_badge_unheard">Unheard</string>
+    <string name="crate_badge_rediscover">From your shelf</string>
+    <string name="crate_counter">%1$d / %2$d</string>
+    <string name="crate_meta">%1$s · %2$s</string>
 
     <!-- Search -->
     <string name="search_hint">Songs, albums, artists</string>
@@ -119,6 +149,8 @@
     <string name="player_repeat">Repeat</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="player_track_info">About this track</string>
+    <string name="player_seek_back_10s">−10s</string>
+    <string name="player_seek_forward_10s">+10s</string>
     <string name="quality_lossless">Lossless</string>
     <string name="quality_hi_res">Hi-Res Lossless</string>
     <string name="quality_dolby">Dolby</string>
@@ -225,6 +257,24 @@
     <string name="spec_rates">Supported rates</string>
     <string name="spec_encodings">Encodings</string>
     <string name="spec_speed">Playing at</string>
+    <string name="spec_value_yes">Yes</string>
+    <string name="spec_value_no">No</string>
+    <string name="spec_value_none">None</string>
+    <string name="spec_value_stereo">Stereo</string>
+    <string name="spec_value_mono">Mono</string>
+    <string name="spec_value_channels">%1$s channels</string>
+    <string name="spec_value_bit_depth">%1$s-bit</string>
+    <string name="spec_value_vendor">Vendor</string>
+    <string name="spec_value_platform">Platform</string>
+    <string name="spec_value_bundled">Bundled</string>
+    <string name="spec_value_offload">Offload</string>
+    <string name="spec_value_audio_offload">Audio Offload</string>
+    <string name="spec_value_extension">Extension</string>
+    <string name="spec_value_speaker">Speaker</string>
+    <string name="spec_value_wired">Wired</string>
+    <string name="spec_value_unknown">Unknown</string>
+    <string name="spec_value_low_latency">Low-latency</string>
+    <string name="spec_value_pro_audio">Pro audio</string>
 
     <!-- Playback errors and notifications -->
     <string name="playback_error">Playback stopped: %1$s</string>
@@ -243,7 +293,30 @@
     <string name="settings_stop_on_dismiss">Stop when closed</string>
     <string name="settings_stop_on_dismiss_hint">End playback when dmt is swiped away</string>
     <string name="settings_equalizer">Equalizer</string>
+    <string name="settings_gestures_haptics">Gestures and haptics</string>
+    <string name="settings_gestures_summary_on">On</string>
+    <string name="settings_gestures_summary_off">Off</string>
+    <string name="settings_haptics">Mechanical haptics</string>
+    <string name="settings_haptics_hint">Crisp tactile feedback on controls and gestures</string>
+    <string name="settings_cover_swipe">Swipe cover to skip</string>
+    <string name="settings_cover_swipe_hint">Swipe left or right on the cover for next or previous track</string>
+    <string name="settings_cover_double_tap">Double-tap cover to seek</string>
+    <string name="settings_cover_double_tap_hint">Double-tap the left or right side of the cover to jump 10 seconds</string>
+    <string name="settings_cover_long_press">Hold cover</string>
+    <string name="cover_long_press_lyrics">Open lyrics</string>
+    <string name="cover_long_press_details">Open details</string>
+    <string name="cover_long_press_queue">Open queue</string>
+    <string name="cover_long_press_off">Do nothing</string>
     <string name="settings_accent">Accent</string>
+    <string name="settings_player_style">Player style</string>
+    <string name="settings_ambient_scene">Ambient scene</string>
+    <string name="settings_waveform_seekbar">Waveform seek bar</string>
+    <string name="settings_waveform_seekbar_hint">Show the real acoustic silhouette for local tracks</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_system_hint">Follows your device’s language</string>
+    <string name="settings_home_screen">Home screen</string>
+    <string name="settings_home_sections_count">%1$d/%2$d shown</string>
     <string name="settings_animated_art">Animated covers</string>
     <string name="settings_animated_art_hint">Play motion artwork where an album has it</string>
     <string name="settings_animated_art_info">Motion covers come from an online artwork service. Each one streams whenever it plays and is never saved on your device, so it uses data every time. Turn this off to keep covers still and offline.</string>
@@ -275,6 +348,32 @@
     <string name="accent_wallpaper">Wallpaper</string>
     <string name="accent_wallpaper_hint">Matches your device’s colours</string>
     <string name="accent_cover">Album cover</string>
+
+    <!-- Player style -->
+    <string name="player_style_classic">Classic</string>
+    <string name="player_style_classic_hint">Full-bleed cover colour with square artwork</string>
+    <string name="player_style_vinyl">Vinyl</string>
+    <string name="player_style_vinyl_hint">Spinning record sliding from the sleeve</string>
+    <string name="player_style_editorial">Editorial</string>
+    <string name="player_style_editorial_hint">Framed collector print with catalog stamp</string>
+    <string name="player_style_atmosphere">Atmosphere</string>
+    <string name="player_style_atmosphere_hint">Dark canvas with drifting ambient glows</string>
+
+    <!-- Ambient scene -->
+    <string name="ambient_scene_none">None</string>
+    <string name="ambient_scene_none_hint">No weather or cosmic effects over the player</string>
+    <string name="ambient_scene_storm">Thunderstorm</string>
+    <string name="ambient_scene_storm_hint">Rain colliding with the UI, clouds and lightning sparks</string>
+    <string name="ambient_scene_nebula">Cosmic nebula</string>
+    <string name="ambient_scene_nebula_hint">Ionized clouds tinted by the cover with twinkling stars</string>
+    <string name="ambient_scene_rainy_chill">Rainy night</string>
+    <string name="ambient_scene_rainy_chill_hint">Gentle twilight drizzle with bokeh lights and window droplets</string>
+    <string name="ambient_scene_sunlit">Golden hour</string>
+    <string name="ambient_scene_sunlit_hint">Diagonal golden sunbeams with floating dust motes</string>
+    <string name="ambient_scene_embers">Night embers</string>
+    <string name="ambient_scene_embers_hint">Warm hearth glow with glowing embers drifting upward</string>
+    <string name="ambient_scene_snowfall">Quiet snow</string>
+    <string name="ambient_scene_snowfall_hint">Moonlit winter haze with soft snow settling on controls</string>
     <string name="accent_cover_hint">Changes with the song playing</string>
 
     <!-- Library folders -->
@@ -392,4 +491,176 @@
     <string name="setup_ready_body">Everything here can be changed later in Settings.</string>
     <string name="setup_ready_source">Music from: %1$s.</string>
     <string name="setup_start">Start listening</string>
+
+    <!-- Album mode -->
+    <string name="album_mode_title">Album mode</string>
+    <string name="album_mode_short">LP</string>
+    <string name="album_mode_hint">Locks shuffle, protects skips and divides the queue by disc and side</string>
+    <string name="album_mode_on">Active</string>
+    <string name="album_mode_off">Off</string>
+    <string name="album_mode_started_notice">Album mode: %1$s</string>
+    <string name="album_mode_enabled_notice">Album mode turned on</string>
+    <string name="album_mode_disabled_notice">Album mode turned off</string>
+    <string name="album_mode_shuffle_locked">Shuffle stays off while Album mode is active</string>
+    <string name="album_mode_completed_notice">Finished album: %1$s</string>
+    <string name="album_mode_play_from_start">Play from track 1</string>
+    <string name="album_mode_track_progress">Track %1$d of %2$d</string>
+    <string name="album_mode_queue_hint">Album order locked · Tap any upcoming track twice to jump</string>
+    <string name="album_mode_turn_off">Turn off</string>
+    <string name="album_mode_skip_next_guard">Album mode · Tap Next again to skip track</string>
+    <string name="album_mode_skip_prev_guard">Album mode · Tap Previous again to go back</string>
+    <string name="album_mode_skip_confirm">Skip</string>
+    <string name="album_mode_jump_guard">Album mode · Tap again to jump to %1$s</string>
+    <string name="album_mode_jump_confirm">Jump</string>
+    <string name="album_section_disc">Disc %1$d</string>
+    <string name="album_section_disc_side">Disc %1$d · %2$s</string>
+    <string name="album_section_side_short">Side %1$s</string>
+    <string name="album_section_disc_side_short">D%1$d · %2$s</string>
+    <string name="album_side_a">Side A</string>
+    <string name="album_side_b">Side B</string>
+    <string name="album_completed_section">Completed albums</string>
+    <string name="album_completed_empty">Listen to an album in full without skipping to record it here.</string>
+    <string name="album_completed_none">None yet</string>
+    <string name="settings_album_mode">Album mode</string>
+    <string name="settings_album_mode_hint">Listen front to back with shuffle locked, soft skip protection and side dividers</string>
+    <string name="settings_completed_albums">Completed albums</string>
+    <plurals name="album_completed_count">
+        <item quantity="one">Completed %1$d time</item>
+        <item quantity="other">Completed %1$d times</item>
+    </plurals>
+    <plurals name="album_completed_albums_summary">
+        <item quantity="one">%1$d album (%2$d×)</item>
+        <item quantity="other">%1$d albums (%2$d×)</item>
+    </plurals>
+
+    <!-- Output profiles -->
+    <string name="settings_output_profiles">Device output profiles</string>
+    <string name="output_profiles_title">Output profiles</string>
+    <string name="output_profiles_off">Off</string>
+    <string name="output_profiles_none">None saved</string>
+    <string name="output_profiles_enable">Automatic device profiles</string>
+    <string name="output_profiles_enable_hint">Switch speed and ReplayGain automatically when your audio output changes</string>
+    <string name="output_profiles_auto_save">Remember changes per output</string>
+    <string name="output_profiles_auto_save_hint">Save speed, pitch lock and volume levelling changes for the active output</string>
+    <string name="output_profiles_current_heading">Active output</string>
+    <string name="output_profiles_save_current">Save current output</string>
+    <string name="output_profiles_saved_section">Saved devices</string>
+    <string name="output_profiles_empty">No saved output profiles yet. Connect headphones, USB DAC or save the current output above.</string>
+    <string name="output_profiles_active_badge">ACTIVE</string>
+    <string name="output_profiles_gain_on">ReplayGain</string>
+    <string name="output_profiles_keep_pitch_on">Keep pitch</string>
+    <string name="output_profiles_pitch_shifts">Pitch shifts</string>
+    <string name="output_profiles_remove">Remove profile</string>
+    <string name="output_profile_notice">Profile · %1$s: %2$s</string>
+    <string name="output_profile_notice_with_gain">Profile · %1$s: %2$s · ReplayGain</string>
+    <string name="output_profile_saved_notice">Saved profile for %1$s</string>
+    <string name="output_device_speaker">Phone speaker</string>
+    <string name="output_device_wired">Wired headphones</string>
+    <string name="output_device_usb">USB audio</string>
+    <string name="output_device_bluetooth">Bluetooth audio</string>
+    <string name="output_device_other">External output</string>
+    <plurals name="output_profiles_saved_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
+
+    <!-- Moments, verses, A-B loop and share card -->
+    <string name="moments_title">Moments &amp; A–B</string>
+    <string name="moments_saved_section">Saved moments &amp; verses</string>
+    <string name="moments_empty">No saved timestamps or verses on this track yet. Tap above or hold any lyric line.</string>
+    <string name="moment_saved_notice">Moment saved</string>
+    <string name="verse_saved_notice">Verse saved</string>
+    <string name="moment_default_label">Favorite moment</string>
+    <string name="moment_loop_default_label">A–B loop</string>
+    <string name="verse_default_label">Saved verse</string>
+    <string name="moment_preset_bridge">Bridge</string>
+    <string name="moment_preset_solo">Solo</string>
+    <string name="moment_preset_chorus">Chorus</string>
+    <string name="moment_preset_drop">Drop</string>
+    <string name="moment_preset_outro">Outro</string>
+    <string name="moment_label_field">Label</string>
+    <string name="moment_label_hint">e.g. Guitar solo, Bridge…</string>
+    <string name="moment_save_at">Save moment at %1$s</string>
+    <string name="moment_delete">Delete moment</string>
+    <string name="ab_loop_section">A–B Loop</string>
+    <string name="ab_loop_chip_active">A→B</string>
+    <string name="ab_loop_chip_armed">A…</string>
+    <string name="ab_loop_active_meta">Looping %1$s → %2$s</string>
+    <string name="ab_loop_armed_meta">Point A set at %1$s</string>
+    <string name="ab_loop_set_a">Set A</string>
+    <string name="ab_loop_set_b">Set B</string>
+    <string name="ab_loop_point_a_value">A · %1$s</string>
+    <string name="ab_loop_point_b_value">B · %1$s</string>
+    <string name="ab_loop_clear">Clear</string>
+    <string name="ab_loop_save_moment">Save A–B fragment as moment</string>
+    <string name="lyrics_capture_verse">Pick verse</string>
+    <string name="verse_action_save">Save verse</string>
+    <string name="verse_action_share">Share card</string>
+    <string name="verse_action_loop">Loop this line (A–B)</string>
+    <string name="share_card_title">Share card</string>
+    <string name="share_card_badge_verse">Saved verse</string>
+    <string name="share_card_badge_loop">A–B fragment</string>
+    <string name="share_card_badge_moment">Saved moment</string>
+    <string name="share_card_share">Share PNG card</string>
+    <string name="share_card_save_gallery">Save to Pictures/DMT</string>
+    <string name="share_card_chooser_title">Share music card</string>
+    <string name="share_card_saved_notice">Card saved to Pictures/DMT</string>
+    <string name="share_card_error_notice">Could not export card image</string>
+
+    <!-- Sleeve notes -->
+    <string name="sleeve_note_album_heading">Album sleeve note</string>
+    <string name="sleeve_note_track_heading">Track sleeve note</string>
+    <string name="sleeve_note_section_title">Sleeve notes</string>
+    <string name="sleeve_note_add">Write sleeve note</string>
+    <string name="sleeve_note_edit">Edit sleeve note</string>
+    <string name="sleeve_note_add_short">Sleeve note</string>
+    <string name="sleeve_note_edit_short">Edit note</string>
+    <string name="sleeve_note_album_empty">Tap to pencil a memory or note on this album’s inner sleeve…</string>
+    <string name="sleeve_note_track_empty">Tap to write a personal note about this track…</string>
+    <string name="sleeve_note_placeholder">Write a thought, story or listening note…</string>
+    <string name="sleeve_note_save">Save note</string>
+    <string name="sleeve_note_delete">Delete note</string>
+    <string name="sleeve_note_saved_notice">Sleeve note saved</string>
+    <string name="sleeve_note_deleted_notice">Sleeve note removed</string>
+    <string name="sleeve_notes_filter_all">All</string>
+    <string name="sleeve_notes_filter_annotated">With notes (%1$d)</string>
+    <string name="sleeve_notes_diary_link">Notes</string>
+    <string name="sleeve_notes_diary_title">Annotated sleeves</string>
+    <string name="sleeve_notes_diary_empty">No sleeve notes yet.</string>
+    <string name="sleeve_notes_kind_album">Album</string>
+    <string name="sleeve_notes_kind_track">Track</string>
+
+    <!-- Listening capsule -->
+    <string name="capsule_title">Your capsule</string>
+    <string name="capsule_subtitle">100% private &amp; stored locally on your phone</string>
+    <string name="capsule_settings_value">100% local</string>
+    <string name="capsule_period_month">30 days</string>
+    <string name="capsule_period_year">1 year</string>
+    <string name="capsule_period_all">All time</string>
+    <string name="capsule_export_card">Export summary card</string>
+    <string name="capsule_card_footer">dmt · 100% local</string>
+    <string name="capsule_empty_title">Nothing recorded yet.</string>
+    <string name="capsule_empty_body">Play music for a few seconds to build your musical clock, obsessions, quality DNA and output stats here.</string>
+    <string name="capsule_variety_summary">%1$d artists · %2$d tracks</string>
+    <string name="capsule_clock_title">Musical clock</string>
+    <string name="capsule_phase_morning">Morning (06–11h)</string>
+    <string name="capsule_phase_afternoon">Afternoon (12–17h)</string>
+    <string name="capsule_phase_evening">Evening (18–22h)</string>
+    <string name="capsule_phase_late_night">Late night (23–05h)</string>
+    <string name="capsule_top_artists">Top artists</string>
+    <string name="capsule_top_tracks">Most played tracks</string>
+    <string name="capsule_forgotten_gems">Forgotten gems</string>
+    <string name="capsule_forgotten_gems_empty">Tracks you loved repeatedly and haven’t spun in 14+ days will surface here.</string>
+    <string name="capsule_forgotten_meta">%1$d× · %2$d d ago</string>
+    <string name="capsule_quality_dna">Quality DNA</string>
+    <string name="capsule_tier_atmos">Dolby Atmos</string>
+    <string name="capsule_tier_dolby">Dolby</string>
+    <string name="capsule_tier_hires">Hi-Res Lossless</string>
+    <string name="capsule_tier_lossless">Lossless</string>
+    <string name="capsule_tier_lossy">Lossy</string>
+    <string name="capsule_device_dna">By output device</string>
+    <plurals name="capsule_sessions_summary">
+        <item quantity="one">%1$d play · %2$d%% finished</item>
+        <item quantity="other">%1$d plays · %2$d%% finished</item>
+    </plurals>
 </resources>

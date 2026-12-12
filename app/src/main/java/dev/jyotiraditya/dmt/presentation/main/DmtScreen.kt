@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
@@ -45,6 +46,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.jyotiraditya.dmt.domain.repository.ArtworkRepository
+import dev.jyotiraditya.dmt.presentation.capsule.CapsuleScreen
 import dev.jyotiraditya.dmt.presentation.home.ListenPane
 import dev.jyotiraditya.dmt.presentation.library.CollectionScreen
 import dev.jyotiraditya.dmt.presentation.library.LibraryScreen
@@ -71,6 +73,8 @@ import dev.jyotiraditya.dmt.ui.components.Notice
 import dev.jyotiraditya.dmt.ui.components.OverlayBackHandler
 import dev.jyotiraditya.dmt.ui.motion.FADE_MS
 import dev.jyotiraditya.dmt.ui.motion.LocalSharedTransitionScope
+import dev.jyotiraditya.dmt.ui.motion.PlayerSheetMotion
+import dev.jyotiraditya.dmt.ui.motion.SettledMotion
 import dev.jyotiraditya.dmt.ui.motion.pageTransition
 import dev.jyotiraditya.dmt.ui.theme.Ground
 import kotlinx.coroutines.launch
@@ -117,80 +121,105 @@ fun DmtScreen(
     val route = rememberRoute(navigator, app, field)
 
     CompositionLocalProvider(LocalArtwork provides artwork, LocalPlayer provides player) {
-        BottomSheetScaffold(
-            sheetContent = {
-                val connected = player
-                if (connected != null && showing) {
-                    NowPlayingSurface(
-                        state = playing,
-                        player = connected,
-                        actions = nowPlaying,
-                        sheet = sheet,
-                        peek = peek,
-                        field = field,
-                        onExpand = ::expand,
-                        onOpenArtist = {
-                            nowPlaying.nowPlayingArtist()?.let { artist ->
-                                route.openInLibrary(Shelf.ARTISTS, Destination.Artist(artist))
-                                expand(false)
-                            }
-                        },
-                    )
-                }
-            },
-            scaffoldState = rememberBottomSheetScaffoldState(sheet),
-            sheetPeekHeight = peek,
-            sheetMaxWidth = Dp.Unspecified,
-            sheetContainerColor = Color.Transparent,
-            sheetShadowElevation = 0.dp,
-            sheetDragHandle = null,
-            sheetSwipeEnabled = showing,
-            containerColor = Ground,
-        ) { sheetPadding ->
-            val rail = windowShape().rail
-            val backLabel = navigator.backLabel()
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (!rail) {
-                    TopBar(
-                        place = navigator.place,
-                        backLabel = backLabel,
-                        onBack = route::back,
-                        onPlace = route::show,
-                    )
-                }
-                Row(modifier = Modifier.weight(1f)) {
-                    if (rail) {
-                        SideRail(place = navigator.place, onPlace = route::show)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (rail) {
-                            Spacer(
-                                modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars),
-                            )
-                            AnimatedContent(
-                                targetState = backLabel,
-                                transitionSpec = {
-                                    fadeIn(tween(FADE_MS)) togetherWith fadeOut(tween(FADE_MS))
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = PlayerSheetMotion,
+            shapes = MaterialTheme.shapes,
+            typography = MaterialTheme.typography,
+        ) {
+            BottomSheetScaffold(
+                sheetContent = {
+                    MaterialTheme(
+                        colorScheme = MaterialTheme.colorScheme,
+                        motionScheme = SettledMotion,
+                        shapes = MaterialTheme.shapes,
+                        typography = MaterialTheme.typography,
+                    ) {
+                        val connected = player
+                        if (connected != null && showing) {
+                            NowPlayingSurface(
+                                state = playing,
+                                player = connected,
+                                actions = nowPlaying,
+                                sheet = sheet,
+                                peek = peek,
+                                field = field,
+                                onExpand = ::expand,
+                                onOpenArtist = {
+                                    nowPlaying.nowPlayingArtist()?.let { artist ->
+                                        route.openInLibrary(Shelf.ARTISTS, Destination.Artist(artist))
+                                        expand(false)
+                                    }
                                 },
-                                label = "railBack",
-                            ) { label ->
-                                if (label != null) BackRow(label = label, onBack = route::back)
-                            }
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            CompositionLocalProvider(LocalContentBottom provides 24.dp) {
-                                Places(navigator, route)
-                            }
+                            )
                         }
                     }
+                },
+                scaffoldState = rememberBottomSheetScaffoldState(sheet),
+                sheetPeekHeight = peek,
+                sheetMaxWidth = Dp.Unspecified,
+                sheetContainerColor = Color.Transparent,
+                sheetShadowElevation = 0.dp,
+                sheetDragHandle = null,
+                sheetSwipeEnabled = showing,
+                containerColor = Ground,
+            ) { sheetPadding ->
+                MaterialTheme(
+                    colorScheme = MaterialTheme.colorScheme,
+                    motionScheme = SettledMotion,
+                    shapes = MaterialTheme.shapes,
+                    typography = MaterialTheme.typography,
+                ) {
+                    val rail = windowShape().rail
+                    val backLabel = navigator.backLabel()
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (!rail) {
+                            TopBar(
+                                place = navigator.place,
+                                backLabel = backLabel,
+                                onBack = route::back,
+                                onPlace = route::show,
+                            )
+                        }
+                        Row(modifier = Modifier.weight(1f)) {
+                            if (rail) {
+                                SideRail(place = navigator.place, onPlace = route::show)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (rail) {
+                                    Spacer(
+                                        modifier =
+                                            Modifier.windowInsetsTopHeight(
+                                                WindowInsets.statusBars,
+                                            ),
+                                    )
+                                    AnimatedContent(
+                                        targetState = backLabel,
+                                        transitionSpec = {
+                                            fadeIn(tween(FADE_MS)) togetherWith
+                                                fadeOut(tween(FADE_MS))
+                                        },
+                                        label = "railBack",
+                                    ) { label ->
+                                        if (label != null) BackRow(label = label, onBack = route::back)
+                                    }
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    CompositionLocalProvider(LocalContentBottom provides 24.dp) {
+                                        Places(navigator, route)
+                                    }
+                                }
+                            }
+                        }
+                        Notice(error = error, notice = notice)
+                        Spacer(
+                            modifier =
+                                Modifier.height(
+                                    sheetPadding.calculateBottomPadding().coerceAtLeast(navBottom),
+                                ),
+                        )
+                    }
                 }
-                Notice(error = error, notice = notice)
-                Spacer(
-                    modifier =
-                        Modifier.height(
-                            sheetPadding.calculateBottomPadding().coerceAtLeast(navBottom),
-                        ),
-                )
             }
         }
     }
@@ -273,6 +302,7 @@ private class Route(
                         app.dismissError()
                         navigator.openIn(Place.SETTINGS, Destination.Sources)
                     },
+                    onOpenCapsule = { open(Destination.Capsule) },
                 )
             }
             entry<Destination.Library> {
@@ -300,6 +330,9 @@ private class Route(
             entry<Destination.Permissions> { PermissionsPage() }
             entry<Destination.LibraryFolders> { LibraryFoldersPage() }
             entry<Destination.Licenses> { LicensesPage() }
+            entry<Destination.Capsule> {
+                CapsuleScreen(onOpenArtist = { openInLibrary(Shelf.ARTISTS, Destination.Artist(it)) })
+            }
         }
 }
 

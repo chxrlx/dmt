@@ -1,5 +1,8 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying
 
+import dev.jyotiraditya.dmt.core.common.UiText
+import dev.jyotiraditya.dmt.core.model.Track
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 
@@ -33,4 +36,32 @@ interface NowPlayingActions {
     fun refreshLyricsSources()
 
     fun updateSettings(transform: (DmtSettings) -> DmtSettings)
+
+    fun setAlbumMode(enabled: Boolean)
+
+    fun playAlbumInAlbumMode(tracks: List<Track>)
+
+    fun notifyShuffleLocked()
+
+    fun seekToMs(positionMs: Long)
+
+    fun setAbLoop(loop: AbLoopState)
+
+    fun clearAbLoop()
+
+    fun saveMoment(
+        positionMs: Long,
+        endMs: Long? = null,
+        label: String,
+        quote: String = "",
+        isVerse: Boolean = false,
+    )
+
+    fun deleteMoment(id: Long)
+
+    fun saveTrackNote(body: String)
+
+    fun saveAlbumNote(body: String)
+
+    fun notifyMessage(message: UiText)
 }

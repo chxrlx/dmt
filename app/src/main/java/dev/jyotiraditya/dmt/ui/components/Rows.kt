@@ -64,6 +64,7 @@ fun TrackRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     number: Int? = null,
+    hasNote: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -108,7 +109,7 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
             val barsInline = current && number == null
-            if (meta.isNotEmpty() || barsInline || track.cue) {
+            if (meta.isNotEmpty() || barsInline || track.cue || hasNote) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (barsInline) {
                         PlayingBars(
@@ -122,6 +123,14 @@ fun TrackRow(
                             text = stringResource(R.string.library_cue_tag),
                             color = Muted,
                             field = Surface2,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                    if (hasNote) {
+                        DmtIcon(
+                            icon = DmtIcons.Note,
+                            tint = mark,
+                            size = 14.dp,
                             modifier = Modifier.padding(end = 6.dp),
                         )
                     }

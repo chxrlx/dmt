@@ -11,19 +11,27 @@ import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.core.common.UiText
+import dev.jyotiraditya.dmt.core.model.SourceMode
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.data.repository.AnimatedArtworkRepository
 import dev.jyotiraditya.dmt.data.repository.LibraryRepository
 import dev.jyotiraditya.dmt.data.repository.PlaybackRepository
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
+import dev.jyotiraditya.dmt.data.repository.SleeveNoteRepository
 import dev.jyotiraditya.dmt.data.repository.TrackMediaRepository
+import dev.jyotiraditya.dmt.data.repository.TrackMomentRepository
+import dev.jyotiraditya.dmt.data.repository.WaveformRepository
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
 import dev.jyotiraditya.dmt.domain.model.Cover
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.NowPlaying
 import dev.jyotiraditya.dmt.domain.model.PlaybackFault
 import dev.jyotiraditya.dmt.domain.model.Spec
+import dev.jyotiraditya.dmt.domain.model.TrackMoment
 import dev.jyotiraditya.dmt.domain.model.TrackTech
+import dev.jyotiraditya.dmt.domain.model.albumNoteKey
+import dev.jyotiraditya.dmt.domain.model.trackNoteKey
 import dev.jyotiraditya.dmt.domain.repository.ArtworkRepository
 import dev.jyotiraditya.dmt.domain.usecase.GetLyricsUseCase
 import dev.jyotiraditya.dmt.domain.usecase.GetTrackTechUseCase
@@ -68,9 +76,12 @@ constructor(
     private val getLyrics: GetLyricsUseCase,
     private val artwork: ArtworkRepository,
     private val animatedArtwork: AnimatedArtworkRepository,
+    private val waveformRepository: WaveformRepository,
+    private val trackMomentRepository: TrackMomentRepository,
+    private val sleeveNoteRepository: SleeveNoteRepository,
     private val getTrackTech: GetTrackTechUseCase,
     trackMediaRepository: TrackMediaRepository,
-    notices: Notices,
+    private val notices: Notices,
 ) : ViewModel(),
     NowPlayingActions {
 
@@ -105,16 +116,49 @@ constructor(
             }
 
     private val tech: Flow<TrackTech> =
-        playback.player
-            .flatMapLatest { it?.playedMedia() ?: flowOf(PlayedMedia(null, null)) }
-            .distinctUntilChanged()
-            .combine(playing) { media, (_, track) -> media to track }
-            .mapLatest { (media, track) ->
-                media.uri?.let { getTrackTech(it, track, media.format) } ?: TrackTech.None
+        combine(
+            playback.player
+                .flatMapLatest { it?.playedMedia() ?: flowOf(PlayedMedia(null, null)) }
+                .distinctUntilChanged(),
+            playing,
+            trackMediaRepository.activeDecoder,
+        ) { media, (_, track), activeDecoder ->
+            Triple(media, track, activeDecoder)
+        }
+            .mapLatest { (media, track, activeDecoder) ->
+                media.uri?.let { getTrackTech(it, track, media.format, activeDecoder) }
+                    ?: TrackTech.None
             }
 
     private val route: Flow<List<Spec>> =
         trackMediaRepository.routeSpecs().distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    private val waveform: Flow<WaveformState> =
+        combine(
+            playing,
+            preferences.settings.map { it.waveformSeekBar }.distinctUntilChanged(),
+        ) { (_, track), enabled ->
+            track?.takeIf { enabled && it.source == SourceMode.LOCAL }
+        }
+            .transformLatest { track ->
+                if (track == null) {
+                    emit(WaveformState.Unavailable)
+                    return@transformLatest
+                }
+                val memCached = waveformRepository.cached(track)
+                if (memCached != null) {
+                    emit(WaveformState.Ready(memCached))
+                    return@transformLatest
+                }
+                emit(WaveformState.Loading)
+                val loaded = waveformRepository.load(track)
+                emit(loaded?.let(WaveformState::Ready) ?: WaveformState.Unavailable)
+            }
+
+    private val moments: Flow<List<TrackMoment>> =
+        playing.flatMapLatest { (_, track) ->
+            track?.let(trackMomentRepository::momentsForTrack) ?: flowOf(emptyList())
+        }
 
     private val lyrics = MutableStateFlow(LyricsState())
 
@@ -122,8 +166,14 @@ constructor(
     private val onlinePick = MutableStateFlow<OnlinePick?>(null)
 
     private val details =
-        combine(cover, animatedArtUrl, tech, route) { cover, animatedArt, tech, route ->
-            Details(cover, animatedArt, tech, route)
+        combine(cover, animatedArtUrl, tech, route, waveform) {
+                cover,
+                animatedArt,
+                tech,
+                route,
+                waveform,
+            ->
+            Details(cover, animatedArt, tech, route, waveform)
         }
 
     val state: StateFlow<NowPlayingUiState> =
@@ -146,6 +196,7 @@ constructor(
                 fault = playing.faultText(details.tech),
                 cover = details.cover,
                 animatedArtUrl = details.animatedArtUrl,
+                waveform = details.waveform,
                 tech = details.tech.specs,
                 quality = details.tech.quality,
                 route = details.route,
@@ -155,6 +206,27 @@ constructor(
             )
         }
             .combine(libraryRepository.library) { state, library -> state.copy(library = library) }
+            .combine(sleeveNoteRepository.allNotes) { state, notes ->
+                val track = state.track
+                val album = track?.let(state.library::albumOf)
+                val trackKey = track?.let(::trackNoteKey)
+                val albumKey = album?.id?.let(::albumNoteKey)
+                state.copy(
+                    trackNote = trackKey?.let { key -> notes.firstOrNull { it.targetKey == key } },
+                    albumNote = albumKey?.let { key -> notes.firstOrNull { it.targetKey == key } },
+                )
+            }
+            .combine(
+                preferences.stats.map { it.completedAlbums }.distinctUntilChanged(),
+            ) { state, completed ->
+                state.copy(completedAlbums = completed)
+            }
+            .combine(playback.abLoop) { state, abLoop ->
+                state.copy(abLoop = abLoop)
+            }
+            .combine(moments) { state, trackMoments ->
+                state.copy(moments = trackMoments)
+            }
             .combine(notices.notice) { state, notice -> state.copy(notice = notice) }
             .combine(notices.error) { state, error -> state.copy(error = error) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NowPlayingUiState())
@@ -195,6 +267,92 @@ constructor(
     override fun updateSettings(transform: (DmtSettings) -> DmtSettings) {
         viewModelScope.launch { preferences.update(transform) }
     }
+
+    override fun setAlbumMode(enabled: Boolean) {
+        playback.setAlbumMode(enabled)
+        notices.notify(
+            UiText(
+                if (enabled) {
+                    R.string.album_mode_enabled_notice
+                } else {
+                    R.string.album_mode_disabled_notice
+                },
+            ),
+        )
+    }
+
+    override fun playAlbumInAlbumMode(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        playback.playAlbumMode(tracks)
+        val albumName = tracks.first().album
+        if (albumName.isNotBlank()) {
+            notices.notify(UiText(R.string.album_mode_started_notice, albumName))
+        }
+    }
+
+    override fun notifyShuffleLocked() {
+        notices.notify(UiText(R.string.album_mode_shuffle_locked))
+    }
+
+    override fun seekToMs(positionMs: Long) = playback.seekToMs(positionMs)
+
+    override fun setAbLoop(loop: AbLoopState) = playback.setAbLoop(loop)
+
+    override fun clearAbLoop() = playback.clearAbLoop()
+
+    override fun saveMoment(
+        positionMs: Long,
+        endMs: Long?,
+        label: String,
+        quote: String,
+        isVerse: Boolean,
+    ) {
+        val track = state.value.track ?: return
+        viewModelScope.launch {
+            trackMomentRepository.saveMoment(
+                track = track,
+                positionMs = positionMs,
+                endMs = endMs,
+                label = label,
+                quote = quote,
+                isVerse = isVerse,
+            )
+            notices.notify(
+                UiText(if (isVerse) R.string.verse_saved_notice else R.string.moment_saved_notice),
+            )
+        }
+    }
+
+    override fun deleteMoment(id: Long) {
+        viewModelScope.launch { trackMomentRepository.deleteMoment(id) }
+    }
+
+    override fun saveTrackNote(body: String) {
+        val track = state.value.track ?: return
+        viewModelScope.launch {
+            val saved = sleeveNoteRepository.saveTrackNote(track, body)
+            notices.notify(
+                UiText(
+                    if (saved) R.string.sleeve_note_saved_notice else R.string.sleeve_note_deleted_notice,
+                ),
+            )
+        }
+    }
+
+    override fun saveAlbumNote(body: String) {
+        val track = state.value.track ?: return
+        val album = state.value.library.albumOf(track) ?: return
+        viewModelScope.launch {
+            val saved = sleeveNoteRepository.saveAlbumNote(album, body)
+            notices.notify(
+                UiText(
+                    if (saved) R.string.sleeve_note_saved_notice else R.string.sleeve_note_deleted_notice,
+                ),
+            )
+        }
+    }
+
+    override fun notifyMessage(message: UiText) = notices.notify(message)
 
     override fun seek(fraction: Float) = playback.seek(fraction)
 
@@ -282,6 +440,7 @@ constructor(
         val animatedArtUrl: String?,
         val tech: TrackTech,
         val route: List<Spec>,
+        val waveform: WaveformState,
     )
 }
 

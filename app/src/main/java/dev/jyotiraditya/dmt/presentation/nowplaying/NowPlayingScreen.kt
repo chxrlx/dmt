@@ -17,19 +17,36 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import dev.jyotiraditya.dmt.R
+import dev.jyotiraditya.dmt.domain.model.AmbientScene
+import dev.jyotiraditya.dmt.domain.model.ArmedSkip
+import dev.jyotiraditya.dmt.domain.model.CoverLongPressAction
+import dev.jyotiraditya.dmt.domain.model.GuardedSkip
+import dev.jyotiraditya.dmt.domain.model.PlayerStyle
+import dev.jyotiraditya.dmt.domain.model.SKIP_GUARD_WINDOW_MS
+import dev.jyotiraditya.dmt.domain.model.SkipGuardDecision
+import dev.jyotiraditya.dmt.domain.model.evaluateSkipGuard
 import dev.jyotiraditya.dmt.presentation.nowplaying.details.DetailsPage
 import dev.jyotiraditya.dmt.presentation.nowplaying.lyrics.LyricsPage
 import dev.jyotiraditya.dmt.ui.adaptive.SystemBarsOver
@@ -45,6 +62,9 @@ import dev.jyotiraditya.dmt.ui.theme.Night
 import dev.jyotiraditya.dmt.ui.theme.Surface
 import dev.jyotiraditya.dmt.ui.theme.inkOn
 import dev.jyotiraditya.dmt.ui.theme.resting
+import dev.jyotiraditya.dmt.util.AtmospherePalette
+import dev.jyotiraditya.dmt.util.DmtHaptics
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class PlayerPage(@param:StringRes val title: Int) {
@@ -73,12 +93,17 @@ internal fun NowPlayingScreen(
     pager: PagerState,
     ownsSystemBars: Boolean,
     coverHidden: Boolean,
+    turntable: TurntableState,
+    sheetProgress: () -> Float = { 1f },
     onCoverPlaced: (LayoutCoordinates) -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: () -> Unit,
 ) {
     // The background follows the swipe; the ink follows the target page.
-    val targetGround = PlayerPage.entries[pager.targetPage].ground(field)
+    val style = state.settings.playerStyle
+    val scene = state.settings.ambientScene
+    val activeField = effectivePlayerField(field, style, scene)
+    val targetGround = PlayerPage.entries[pager.targetPage].ground(activeField)
     val ink by animateColorAsState(targetGround.inkOn(), tween(PAGE_MS), label = "playerInk")
     val restingInk by
         animateColorAsState(
@@ -90,66 +115,238 @@ internal fun NowPlayingScreen(
 
     val wide = windowShape().wide
     val steps = rememberSeekSteps()
-    val paint by animateFieldAsState(field)
+    val paint by animateFieldAsState(activeField)
+    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
+    val playing = rememberIsPlaying(player)
+    val view = LocalView.current
+    val colliders = remember { SceneColliders() }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    val sceneActive by remember(scene) {
+        derivedStateOf {
+            scene != AmbientScene.NONE &&
+                sheetProgress() > 0.02f &&
+                pager.currentPage == PlayerPage.PLAYING.ordinal
+        }
+    }
+    LaunchedEffect(scene) { if (scene == AmbientScene.NONE) colliders.reset() }
+    val sceneController =
+        rememberAmbientSceneController(
+            scene = scene,
+            playing = playing,
+            active = sceneActive,
+            colliders = colliders,
+            viewportSize = { viewportSize },
+            onBoltStrike = { DmtHaptics.tick(view, state.settings.hapticsEnabled) },
+        )
+    val sceneVisibility = {
+        val pos = pager.currentPage + pager.currentPageOffsetFraction
+        (1f - pos.coerceIn(0f, 1f)) * transitionSegment(sheetProgress(), 0.25f, 0.90f)
+    }
+    val recordCoverPlaced: (LayoutCoordinates) -> Unit = { coords ->
+        onCoverPlaced(coords)
+        colliders.recordCover(coords)
+    }
+    val scope = rememberCoroutineScope()
+    var armedSkip by remember { mutableStateOf<ArmedSkip?>(null) }
+    LaunchedEffect(armedSkip) {
+        if (armedSkip != null) {
+            delay(SKIP_GUARD_WINDOW_MS)
+            armedSkip = null
+        }
+    }
+    LaunchedEffect(state.nowPlayingId, state.settings.albumMode) { armedSkip = null }
+    val executeSkip: (GuardedSkip) -> Unit = { requested ->
+        when (requested) {
+            GuardedSkip.NEXT ->
+                if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)) {
+                    player.seekToNext()
+                    DmtHaptics.click(view, state.settings.hapticsEnabled)
+                }
+
+            GuardedSkip.PREVIOUS ->
+                if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)) {
+                    player.seekToPrevious()
+                    DmtHaptics.click(view, state.settings.hapticsEnabled)
+                }
+        }
+    }
+    val requestSkip: (GuardedSkip) -> Unit = { requested ->
+        val canSkip =
+            when (requested) {
+                GuardedSkip.NEXT -> player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)
+                GuardedSkip.PREVIOUS -> player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)
+            }
+        if (canSkip) {
+            when (
+                val decision =
+                    evaluateSkipGuard(
+                        albumMode = state.settings.albumMode,
+                        armed = armedSkip,
+                        requested = requested,
+                        nowMs = System.currentTimeMillis(),
+                    )
+            ) {
+                SkipGuardDecision.Allow -> {
+                    armedSkip = null
+                    executeSkip(requested)
+                }
+
+                is SkipGuardDecision.Arm -> {
+                    armedSkip = decision.armed
+                    DmtHaptics.tick(view, state.settings.hapticsEnabled)
+                }
+            }
+        }
+    }
+    val confirmArmedSkip: () -> Unit = {
+        armedSkip?.action?.let(executeSkip)
+        armedSkip = null
+    }
+    val onCoverLongPress: () -> Unit = {
+        val target =
+            when (state.settings.coverLongPress) {
+                CoverLongPressAction.LYRICS -> PlayerPage.LYRICS
+                CoverLongPressAction.DETAILS -> PlayerPage.DETAILS
+                CoverLongPressAction.QUEUE -> PlayerPage.QUEUE
+                CoverLongPressAction.OFF -> null
+            }
+        if (target != null) {
+            scope.launch { pager.animateScrollToPage(target.ordinal) }
+        }
+    }
+    val headerChoreography =
+        Modifier.graphicsLayer {
+            val r = transitionSegment(sheetProgress(), 0.42f, 0.88f)
+            alpha = r
+            translationY = -16.dp.toPx() * (1f - r)
+        }
     Box(
         modifier =
             Modifier.fillMaxSize()
-                .drawBehind { drawRect(pager.groundAt(paint)) }
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .onGloballyPositioned {
+                    colliders.root = it
+                    viewportSize = it.size
+                }
+                .drawBehind {
+                    drawRect(
+                        lerp(
+                            Surface,
+                            pager.groundAt(paint),
+                            transitionSegment(sheetProgress(), 0.02f, 0.72f),
+                        ),
+                    )
+                }
+                .ambientSceneBackLayer(
+                    scene = scene,
+                    controller = sceneController,
+                    palette = atmospherePalette,
+                    visibility = sceneVisibility,
+                )
+                .atmosphereBackdrop(
+                    palette = atmospherePalette,
+                    enabled = style == PlayerStyle.ATMOSPHERE && scene == AmbientScene.NONE,
+                    playing = playing,
+                    visibility = sceneVisibility,
+                ),
     ) {
-        if (wide) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.weight(0.46f).fillMaxHeight()) {
-                    CollapseButton(ink, onClick = onCollapse)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier.weight(1f)
-                                .fillMaxWidth()
-                                .padding(start = Margin, end = 8.dp, bottom = Margin),
-                    ) {
-                        PlayerCover(state, player, steps, coverHidden, onPlaced = onCoverPlaced)
+        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            if (wide) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.weight(0.46f).fillMaxHeight()) {
+                        Box(modifier = headerChoreography) { CollapseButton(ink, onClick = onCollapse) }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
+                                Modifier.weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(start = Margin, end = 8.dp, bottom = Margin),
+                        ) {
+                            PlayerCover(
+                                state = state,
+                                player = player,
+                                steps = steps,
+                                hidden = coverHidden,
+                                turntable = turntable,
+                                sheetProgress = sheetProgress,
+                                onPlaced = recordCoverPlaced,
+                                atmospherePalette = atmospherePalette,
+                                onLongPress = onCoverLongPress,
+                                onRequestSkip = requestSkip,
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(0.54f).fillMaxHeight()) {
+                        PageTabs(
+                            pager,
+                            ink,
+                            restingInk,
+                            modifier = headerChoreography.padding(top = 4.dp),
+                        )
+                        Pages(
+                            state,
+                            player,
+                            steps,
+                            activeField,
+                            atmospherePalette,
+                            turntable,
+                            sheetProgress,
+                            actions,
+                            pager,
+                            wide = true,
+                            coverHidden,
+                            armedSkip,
+                            requestSkip,
+                            confirmArmedSkip,
+                            recordCoverPlaced,
+                            colliders::recordSeekBar,
+                            colliders::recordPlayButton,
+                            onOpenArtist,
+                            onCoverLongPress,
+                        )
                     }
                 }
-                Column(modifier = Modifier.weight(0.54f).fillMaxHeight()) {
-                    PageTabs(pager, ink, restingInk, modifier = Modifier.padding(top = 4.dp))
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = headerChoreography.padding(top = 4.dp),
+                    ) {
+                        CollapseButton(ink, onClick = onCollapse)
+                        PageTabs(pager, ink, restingInk, modifier = Modifier.weight(1f), inset = 6.dp)
+                    }
                     Pages(
                         state,
                         player,
                         steps,
-                        field,
+                        activeField,
+                        atmospherePalette,
+                        turntable,
+                        sheetProgress,
                         actions,
                         pager,
-                        wide = true,
+                        wide = false,
                         coverHidden,
-                        onCoverPlaced,
+                        armedSkip,
+                        requestSkip,
+                        confirmArmedSkip,
+                        recordCoverPlaced,
+                        colliders::recordSeekBar,
+                        colliders::recordPlayButton,
                         onOpenArtist,
+                        onCoverLongPress,
                     )
                 }
             }
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    CollapseButton(ink, onClick = onCollapse)
-                    PageTabs(pager, ink, restingInk, modifier = Modifier.weight(1f), inset = 6.dp)
-                }
-                Pages(
-                    state,
-                    player,
-                    steps,
-                    field,
-                    actions,
-                    pager,
-                    wide = false,
-                    coverHidden,
-                    onCoverPlaced,
-                    onOpenArtist,
-                )
-            }
         }
+        Box(
+            modifier =
+                Modifier.fillMaxSize().ambientSceneFrontLayer(
+                    scene = scene,
+                    controller = sceneController,
+                    palette = atmospherePalette,
+                    visibility = sceneVisibility,
+                ),
+        )
     }
 }
 
@@ -190,14 +387,27 @@ private fun ColumnScope.Pages(
     player: Player,
     steps: SeekSteps,
     field: Color,
+    atmospherePalette: AtmospherePalette,
+    turntable: TurntableState,
+    sheetProgress: () -> Float,
     actions: NowPlayingActions,
     pager: PagerState,
     wide: Boolean,
     coverHidden: Boolean,
+    armedSkip: ArmedSkip?,
+    onRequestSkip: (GuardedSkip) -> Unit,
+    onConfirmArmedSkip: () -> Unit,
     onCoverPlaced: (LayoutCoordinates) -> Unit,
+    onSeekBarPlaced: (LayoutCoordinates) -> Unit,
+    onPlayButtonPlaced: (LayoutCoordinates) -> Unit,
     onOpenArtist: () -> Unit,
+    onCoverLongPress: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val secondaryPageModifier =
+        Modifier.fillMaxSize().graphicsLayer {
+            alpha = transitionSegment(sheetProgress(), 0.30f, 0.82f)
+        }
     HorizontalPager(
         state = pager,
         beyondViewportPageCount = 1,
@@ -219,13 +429,25 @@ private fun ColumnScope.Pages(
                     onOpenQueue = {
                         scope.launch { pager.animateScrollToPage(PlayerPage.QUEUE.ordinal) }
                     },
+                    atmospherePalette = atmospherePalette,
+                    turntable = turntable,
+                    sheetProgress = sheetProgress,
+                    onSeekBarPlaced = onSeekBarPlaced,
+                    onPlayButtonPlaced = onPlayButtonPlaced,
+                    onCoverLongPress = onCoverLongPress,
+                    armedSkip = armedSkip,
+                    onRequestSkip = onRequestSkip,
+                    onConfirmArmedSkip = onConfirmArmedSkip,
                 )
 
-            PlayerPage.LYRICS -> LyricsPage(state, player, actions)
+            PlayerPage.LYRICS ->
+                Box(modifier = secondaryPageModifier) { LyricsPage(state, player, actions) }
 
-            PlayerPage.QUEUE -> QueuePage(state, player, actions)
+            PlayerPage.QUEUE ->
+                Box(modifier = secondaryPageModifier) { QueuePage(state, player, actions) }
 
-            PlayerPage.DETAILS -> DetailsPage(state, player)
+            PlayerPage.DETAILS ->
+                Box(modifier = secondaryPageModifier) { DetailsPage(state, player, actions) }
         }
     }
 }

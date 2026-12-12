@@ -1,5 +1,6 @@
 package dev.jyotiraditya.dmt.ui.components
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,15 +12,20 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jyotiraditya.dmt.ui.theme.Ink
+import dev.jyotiraditya.dmt.util.DmtHaptics
+import dev.jyotiraditya.dmt.util.LocalHapticsEnabled
+import dev.jyotiraditya.dmt.util.SliderHapticTracker
 
 private val SeekTarget = 40.dp
 private val SeekBarHeight = 6.dp
@@ -56,6 +62,9 @@ fun SeekBar(
     scrubbing: Boolean = false,
     ink: Color = Ink,
 ) {
+    val view = LocalView.current
+    val haptics = LocalHapticsEnabled.current
+    val tracker = remember { SliderHapticTracker(steps = 40, minIntervalMs = 22L) }
     val thumb by animateDpAsState(if (scrubbing) ThumbHeld else ThumbRest, label = "seekThumb")
     val scrub by rememberUpdatedState(onScrub)
     val seek by rememberUpdatedState(onSeek)
@@ -67,9 +76,14 @@ fun SeekBar(
         state = slider,
         onValueChange = { target ->
             slider.value = target
+            DmtHaptics.perform(view, haptics, tracker.onFraction(target, SystemClock.uptimeMillis()))
             scrub(target)
         },
-        onValueChangeFinished = { seek(slider.value) },
+        onValueChangeFinished = {
+            tracker.reset()
+            DmtHaptics.detent(view, haptics)
+            seek(slider.value)
+        },
         modifier = modifier.fillMaxWidth().height(SeekTarget),
         thumb = {
             Canvas(modifier = Modifier.size(width = ThumbRest, height = ThumbHeld)) {

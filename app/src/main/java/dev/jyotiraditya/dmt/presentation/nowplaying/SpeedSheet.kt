@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.domain.model.SPEED_RANGE
+import dev.jyotiraditya.dmt.domain.model.SPEED_STEP
 import dev.jyotiraditya.dmt.domain.model.steppedSpeed
 import dev.jyotiraditya.dmt.presentation.settings.ToggleRow
 import dev.jyotiraditya.dmt.ui.components.DmtSheet
@@ -78,6 +79,7 @@ internal fun SpeedSheet(
                 SPEED_MARKS.map { mark ->
                     mark to stringResource(R.string.speed_value, mark.speedLabel())
                 },
+            step = SPEED_STEP,
             modifier = Modifier.padding(horizontal = Margin, vertical = 12.dp),
         )
         ToggleRow(

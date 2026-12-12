@@ -53,8 +53,8 @@ android {
         abi {
             isEnable = abiSplits
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
 
@@ -122,9 +122,11 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.aboutlibraries.core)
     implementation(libs.hilt.android)
+    implementation(libs.bundles.room)
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))
     ksp(libs.hilt.compiler)
+    ksp(libs.androidx.room.compiler)
     implementation(project(":library"))
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)

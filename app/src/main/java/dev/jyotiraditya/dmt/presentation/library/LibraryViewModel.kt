@@ -11,10 +11,12 @@ import dev.jyotiraditya.dmt.data.repository.LibraryRepository
 import dev.jyotiraditya.dmt.data.repository.PlaybackRepository
 import dev.jyotiraditya.dmt.data.repository.PlaylistRepository
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
+import dev.jyotiraditya.dmt.data.repository.SleeveNoteRepository
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
 import dev.jyotiraditya.dmt.domain.model.LibrarySnapshot
 import dev.jyotiraditya.dmt.domain.model.LibrarySort
 import dev.jyotiraditya.dmt.domain.model.Playlist
+import dev.jyotiraditya.dmt.domain.model.SleeveNote
 import dev.jyotiraditya.dmt.presentation.common.TrackActions
 import dev.jyotiraditya.dmt.presentation.common.TrackListActions
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +48,8 @@ data class LibraryUiState(
     val sort: LibrarySort = LibrarySort.TITLE,
     val sourceMode: SourceMode = SourceMode.LOCAL,
     val nowPlayingId: String? = null,
+    val noteKeys: Set<String> = emptySet(),
+    val allNotes: List<SleeveNote> = emptyList(),
 )
 
 /** The library's shelves and search. */
@@ -58,6 +62,7 @@ constructor(
     private val playlistRepository: PlaylistRepository,
     private val preferences: PreferencesRepository,
     playback: PlaybackRepository,
+    sleeveNoteRepository: SleeveNoteRepository,
     actions: TrackActions,
 ) : ViewModel(),
     TrackListActions by actions {
@@ -98,6 +103,12 @@ constructor(
         }
             .combine(playback.nowPlaying.map { it.mediaId }.distinctUntilChanged()) { state, id ->
                 state.copy(nowPlayingId = id)
+            }
+            .combine(sleeveNoteRepository.allNotes) { state, notes ->
+                state.copy(
+                    noteKeys = notes.mapTo(HashSet()) { it.targetKey },
+                    allNotes = notes,
+                )
             }
             .stateIn(
                 viewModelScope,

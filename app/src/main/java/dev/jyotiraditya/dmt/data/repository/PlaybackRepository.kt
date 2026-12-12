@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.di.ApplicationScope
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
 import dev.jyotiraditya.dmt.domain.model.LibrarySnapshot
 import dev.jyotiraditya.dmt.domain.model.NowPlaying
 import dev.jyotiraditya.dmt.domain.model.PlaybackFault
@@ -116,16 +117,55 @@ constructor(
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SleepState())
 
+    val abLoop: StateFlow<AbLoopState> =
+        session
+            .flatMapLatest { it?.extras ?: flowOf(Bundle.EMPTY) }
+            .map { extras ->
+                AbLoopState(
+                    mediaId = extras.getString(PlaybackCommands.KEY_AB_MEDIA_ID),
+                    startMs =
+                        extras.getLong(PlaybackCommands.KEY_AB_START_MS, -1L).takeIf { it >= 0L },
+                    endMs =
+                        extras.getLong(PlaybackCommands.KEY_AB_END_MS, -1L).takeIf { it >= 0L },
+                )
+            }
+            .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AbLoopState())
+
     fun play(tracks: List<Track>, index: Int) {
         controller?.playTracks(tracks, index)
     }
 
-    /** Plays [tracks] with shuffle on, from a random one. */
+    /** Plays [tracks] with shuffle on, from a random one (exiting Album Mode if active). */
     fun shufflePlay(tracks: List<Track>) {
         val controller = controller ?: return
         if (tracks.isEmpty()) return
+        if (preferences.loadedSettings.value?.albumMode == true) {
+            setAlbumMode(false)
+        }
         controller.playTracks(tracks, tracks.indices.random())
         controller.shuffleModeEnabled = true
+    }
+
+    /** Turns Album Mode on or off, locking shuffle immediately inside [PlaybackService]. */
+    fun setAlbumMode(enabled: Boolean) {
+        controller?.sendCustomCommand(
+            PlaybackCommands.ALBUM_MODE_SET,
+            Bundle().apply { putBoolean(PlaybackCommands.KEY_ALBUM_MODE, enabled) },
+        )
+        if (enabled) {
+            controller?.shuffleModeEnabled = false
+            if (controller?.repeatMode == Player.REPEAT_MODE_ONE) {
+                controller?.repeatMode = Player.REPEAT_MODE_OFF
+            }
+        }
+        scope.launch { preferences.update { it.copy(albumMode = enabled) } }
+    }
+
+    /** Plays [tracks] sequentially from the first track with Album Mode enabled. */
+    fun playAlbumMode(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        setAlbumMode(true)
+        controller?.playTracks(tracks, 0)
     }
 
     /** Adds [tracks] to the end of the queue; false when the player is not connected. */
@@ -167,6 +207,25 @@ constructor(
         if (duration > 0) controller?.seekTo((fraction * duration).toLong())
     }
 
+    /** Seeks directly to [positionMs]. */
+    fun seekToMs(positionMs: Long) {
+        controller?.seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    /** Sets or clears the A -> B loop inside [PlaybackService]. */
+    fun setAbLoop(loop: AbLoopState) {
+        controller?.sendCustomCommand(
+            PlaybackCommands.AB_LOOP_SET,
+            Bundle().apply {
+                putString(PlaybackCommands.KEY_AB_MEDIA_ID, loop.mediaId)
+                putLong(PlaybackCommands.KEY_AB_START_MS, loop.startMs ?: -1L)
+                putLong(PlaybackCommands.KEY_AB_END_MS, loop.endMs ?: -1L)
+            },
+        )
+    }
+
+    fun clearAbLoop() = setAbLoop(AbLoopState())
+
     /** Starts the sleep timer for [minutes], or stops it at 0. */
     fun setSleep(minutes: Int) {
         scope.launch {
@@ -190,6 +249,15 @@ constructor(
         }
     }
 
+    /** Applies [speed] and [keepPitch] directly on the connected controller when an output profile changes. */
+    fun applyPlaybackSpeed(speed: Float, keepPitch: Boolean) {
+        val target = parameters(steppedSpeed(speed), keepPitch)
+        val current = controller ?: return
+        if (current.playbackParameters != target) {
+            current.playbackParameters = target
+        }
+    }
+
     private fun sendSleep(endAt: Long, finishSong: Boolean) {
         controller?.sendCustomCommand(
             PlaybackCommands.SLEEP_SET,
@@ -203,7 +271,10 @@ constructor(
     /** Applies the saved speed, restores the last session, and follows settings that apply now. */
     private suspend fun follow(controller: MediaController) = coroutineScope {
         val settings = preferences.settings.first()
-        controller.playbackParameters = parameters(preferences.savedSpeed(), settings.keepPitch)
+        val initialTarget = parameters(steppedSpeed(preferences.savedSpeed()), settings.keepPitch)
+        if (controller.playbackParameters != initialTarget) {
+            controller.playbackParameters = initialTarget
+        }
         launch { restoreSession(controller) }
         launch {
             preferences.settings
@@ -211,8 +282,11 @@ constructor(
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { keepPitch ->
-                    val speed = controller.playbackParameters.speed
-                    controller.playbackParameters = parameters(speed, keepPitch)
+                    val speed = steppedSpeed(preferences.savedSpeed())
+                    val target = parameters(speed, keepPitch)
+                    if (controller.playbackParameters != target) {
+                        controller.playbackParameters = target
+                    }
                 }
         }
         launch {

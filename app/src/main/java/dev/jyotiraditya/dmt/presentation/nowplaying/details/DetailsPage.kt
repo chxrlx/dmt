@@ -2,6 +2,7 @@ package dev.jyotiraditya.dmt.presentation.nowplaying.details
 
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -23,6 +27,9 @@ import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.domain.model.AudioQuality
 import dev.jyotiraditya.dmt.domain.model.asCredit
+import dev.jyotiraditya.dmt.presentation.common.SleeveNoteCard
+import dev.jyotiraditya.dmt.presentation.common.SleeveNoteSheet
+import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingActions
 import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingUiState
 import dev.jyotiraditya.dmt.ui.components.FactRow
 import dev.jyotiraditya.dmt.ui.components.QualityBadge
@@ -32,16 +39,53 @@ import dev.jyotiraditya.dmt.ui.theme.Margin
 import dev.jyotiraditya.dmt.ui.theme.Muted
 import dev.jyotiraditya.dmt.util.asTime
 
-/** The playing track's format, the path its sound takes to the speaker, and its tags. */
+/** The playing track's format, personal sleeve notes, the path its sound takes, and its tags. */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun DetailsPage(state: NowPlayingUiState, player: Player) {
+internal fun DetailsPage(
+    state: NowPlayingUiState,
+    player: Player,
+    actions: NowPlayingActions,
+) {
     val speed = rememberPlaybackSpeedState(player).playbackSpeed
+    val labels = rememberSpecLabels()
     val stages =
-        remember(state.tech, state.route, speed) { signalChain(state.tech, state.route, speed) }
+        remember(state.tech, state.route, speed, labels) {
+            signalChain(state.tech, state.route, speed, labels)
+        }
     val track = state.track
+    val album = track?.let(state.library::albumOf)
     val file =
         remember(stages) { stages.firstOrNull { it.title == R.string.chain_file }?.facts.orEmpty() }
+    var editingTarget by remember { mutableStateOf<NoteTarget?>(null) }
+
+    when (editingTarget) {
+        NoteTarget.TRACK ->
+            track?.let {
+                SleeveNoteSheet(
+                    title = it.title,
+                    subtitle = it.artist,
+                    initialBody = state.trackNote?.body.orEmpty(),
+                    onSave = actions::saveTrackNote,
+                    onDelete = { actions.saveTrackNote("") },
+                    onDismiss = { editingTarget = null },
+                )
+            }
+
+        NoteTarget.ALBUM ->
+            album?.let {
+                SleeveNoteSheet(
+                    title = it.name,
+                    subtitle = it.artist,
+                    initialBody = state.albumNote?.body.orEmpty(),
+                    onSave = actions::saveAlbumNote,
+                    onDelete = { actions.saveAlbumNote("") },
+                    onDismiss = { editingTarget = null },
+                )
+            }
+
+        null -> Unit
+    }
 
     Column(
         modifier =
@@ -50,6 +94,25 @@ internal fun DetailsPage(state: NowPlayingUiState, player: Player) {
                 .padding(horizontal = Margin),
     ) {
         Summary(state.quality, file, track)
+        if (track != null) {
+            Heading(stringResource(R.string.sleeve_note_section_title))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SleeveNoteCard(
+                    heading = stringResource(R.string.sleeve_note_track_heading),
+                    note = state.trackNote,
+                    emptyPrompt = stringResource(R.string.sleeve_note_track_empty),
+                    onClick = { editingTarget = NoteTarget.TRACK },
+                )
+                if (album != null) {
+                    SleeveNoteCard(
+                        heading = stringResource(R.string.sleeve_note_album_heading),
+                        note = state.albumNote,
+                        emptyPrompt = stringResource(R.string.sleeve_note_album_empty),
+                        onClick = { editingTarget = NoteTarget.ALBUM },
+                    )
+                }
+            }
+        }
         stages.forEach { stage ->
             Heading(stringResource(stage.title))
             stage.facts.forEach { fact ->
@@ -145,4 +208,9 @@ private fun trackInfo(state: NowPlayingUiState, track: Track?): List<InfoRow> = 
     track?.let {
         add(InfoRow(R.string.track_field_location, it.path.ifBlank { it.uri.toString() }))
     }
+}
+
+private enum class NoteTarget {
+    TRACK,
+    ALBUM,
 }
