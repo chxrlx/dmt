@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.aboutlibraries)
 }
 
-val appVersionName = (project.findProperty("versionOverride") as String?) ?: "2.0.0"
+val appVersionName = (project.findProperty("versionOverride") as String?) ?: "2.4.0"
 val abiSplits = (project.findProperty("abiSplits") as String?)?.toBoolean() ?: true
 val appVersionCode =
     appVersionName

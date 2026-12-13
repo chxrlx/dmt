@@ -6,6 +6,7 @@ import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
 import dev.jyotiraditya.dmt.presentation.nowplaying.WaveformState
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 
 private const val POST_WORD_DECAY_MS = 260f
@@ -25,12 +26,13 @@ internal fun resolveEffectiveLyricsMotion(
 ): LyricsMotionStyle {
     if (style != LyricsMotionStyle.SCENE_SYNC) return style
     return when (scene) {
-        AmbientScene.STORM -> LyricsMotionStyle.CUT_IMPACT
-        AmbientScene.EMBERS -> LyricsMotionStyle.KINETIC_BOUNCE
-        AmbientScene.RAINY_CHILL, AmbientScene.SNOWFALL, AmbientScene.WINDOW_RAIN ->
-            LyricsMotionStyle.WAVE_DRIFT
-        AmbientScene.NEBULA, AmbientScene.AURORA, AmbientScene.SUNLIT, AmbientScene.AUTO, AmbientScene.NONE ->
-            LyricsMotionStyle.SHINKAI_GLOW
+        AmbientScene.STORM -> LyricsMotionStyle.PRISM_GLITCH
+        AmbientScene.EMBERS -> LyricsMotionStyle.GRAVITY_DROP
+        AmbientScene.WINDOW_RAIN -> LyricsMotionStyle.NEON_SURGE
+        AmbientScene.AURORA -> LyricsMotionStyle.ECHO_TRAIL
+        AmbientScene.SUNLIT -> LyricsMotionStyle.CINEMA_FOCUS
+        AmbientScene.RAINY_CHILL, AmbientScene.SNOWFALL -> LyricsMotionStyle.WAVE_DRIFT
+        AmbientScene.NEBULA, AmbientScene.AUTO, AmbientScene.NONE -> LyricsMotionStyle.SHINKAI_GLOW
     }
 }
 
@@ -60,6 +62,16 @@ internal data class WordKineticPose(
     val glowAlpha: Float,
     val accentTint: Float,
     val underlineFraction: Float,
+    val scaleX: Float = scale,
+    val scaleY: Float = scale,
+    val unsungAlphaMul: Float = 1f,
+    val prismSplitDp: Float = 0f,
+    val neonDoubleGlow: Float = 0f,
+    val echoProgress: Float = 0f,
+    val inkBrushAlpha: Float = 0f,
+    val slantedReveal: Boolean = false,
+    val hardReveal: Boolean = false,
+    val typeCursorAlpha: Float = 0f,
 )
 
 /**
@@ -178,6 +190,247 @@ internal fun wordKineticPose(
                 accentTint = (0.18f * activeEnv).coerceIn(0f, 0.28f),
                 underlineFraction = 0f,
             )
+        }
+
+        LyricsMotionStyle.CINEMA_FOCUS -> {
+            if (positionMs < wordStartMs) {
+                WordKineticPose(
+                    fillFraction = 0f,
+                    dyDp = 0f,
+                    dxDp = 0f,
+                    scale = 0.94f,
+                    glowAlpha = 0f,
+                    accentTint = 0f,
+                    underlineFraction = 0f,
+                    unsungAlphaMul = 0.56f,
+                )
+            } else {
+                val pop = 1f + 0.05f * activeEnv * clampedIntensity
+                WordKineticPose(
+                    fillFraction = fill,
+                    dyDp = -1.6f * activeEnv * clampedIntensity,
+                    dxDp = 0f,
+                    scale = pop,
+                    glowAlpha = (0.26f * activeEnv * eBoost).coerceIn(0f, 0.38f),
+                    accentTint = (0.18f * activeEnv).coerceIn(0f, 0.28f),
+                    underlineFraction = 0f,
+                    scaleX = pop + 0.015f * activeEnv * clampedIntensity,
+                    scaleY = pop,
+                )
+            }
+        }
+
+        LyricsMotionStyle.PRISM_GLITCH -> {
+            val isSinging = positionMs in wordStartMs..safeEnd
+            val attack = if (isSinging) (1f - fill / 0.48f).coerceIn(0f, 1f) else 0f
+            val split = (3.4f * attack * eBoost * clampedIntensity).coerceIn(0f, 5.2f)
+            val jitter =
+                if (attack > 0.15f) {
+                    val sign = if ((wordIndex + (positionMs / 28L).toInt()) % 2 == 0) 1f else -1f
+                    sign * 1.8f * attack * clampedIntensity
+                } else {
+                    0f
+                }
+            WordKineticPose(
+                fillFraction = fill,
+                dyDp = -0.9f * attack * clampedIntensity,
+                dxDp = jitter,
+                scale = 1f + 0.035f * attack * eBoost * clampedIntensity,
+                glowAlpha = 0f,
+                accentTint = (0.30f * attack).coerceIn(0f, 0.42f),
+                underlineFraction = 0f,
+                prismSplitDp = split,
+            )
+        }
+
+        LyricsMotionStyle.NEON_SURGE -> {
+            if (positionMs < wordStartMs) {
+                WordKineticPose(
+                    fillFraction = 0f,
+                    dyDp = 0f,
+                    dxDp = 0f,
+                    scale = 1f,
+                    glowAlpha = 0f,
+                    accentTint = 0f,
+                    underlineFraction = 0f,
+                    unsungAlphaMul = 0.42f,
+                )
+            } else {
+                val flicker =
+                    when {
+                        positionMs > safeEnd -> 1f
+                        fill < 0.06f -> 0.40f
+                        fill < 0.11f -> 1f
+                        fill < 0.16f -> 0.32f
+                        else -> 1f
+                    }
+                val neonDrive =
+                    if (positionMs <= safeEnd) {
+                        (0.45f * fill + 0.55f * activeEnv) * flicker
+                    } else {
+                        maxOf(activeEnv * 1.6f, 0.42f)
+                    }
+                val doubleGlow = (neonDrive * eBoost).coerceIn(0f, 1f)
+                WordKineticPose(
+                    fillFraction = fill,
+                    dyDp = -1.2f * activeEnv * clampedIntensity,
+                    dxDp = 0f,
+                    scale = 1f + 0.025f * activeEnv * clampedIntensity,
+                    glowAlpha = (0.68f * doubleGlow).coerceIn(0f, 0.90f),
+                    accentTint = (0.52f * doubleGlow).coerceIn(0f, 0.68f),
+                    underlineFraction = 0f,
+                    neonDoubleGlow = doubleGlow,
+                )
+            }
+        }
+
+        LyricsMotionStyle.ECHO_TRAIL -> {
+            val echoSpanMs = dur * 0.65f + 420f
+            val echoProgress =
+                if (positionMs < wordStartMs) {
+                    0f
+                } else {
+                    val raw = (positionMs - wordStartMs).toFloat() / echoSpanMs
+                    if (raw >= 1f) 0f else raw.coerceIn(0f, 1f)
+                }
+            WordKineticPose(
+                fillFraction = fill,
+                dyDp = -2.2f * activeEnv * clampedIntensity,
+                dxDp = 0f,
+                scale = 1f + 0.032f * activeEnv * clampedIntensity,
+                glowAlpha = (0.24f * activeEnv).coerceIn(0f, 0.35f),
+                accentTint = (0.28f * activeEnv).coerceIn(0f, 0.40f),
+                underlineFraction = 0f,
+                echoProgress = echoProgress,
+            )
+        }
+
+        LyricsMotionStyle.INK_BRUSH -> {
+            val brushAlpha =
+                if (positionMs in wordStartMs..(safeEnd + 180L)) {
+                    (0.35f + 0.65f * activeEnv).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+            val sx = 1f + 0.025f * activeEnv * clampedIntensity
+            val sy = 1f + 0.055f * activeEnv * clampedIntensity
+            WordKineticPose(
+                fillFraction = fill,
+                dyDp = -1.0f * activeEnv * clampedIntensity,
+                dxDp = 0f,
+                scale = (sx + sy) * 0.5f,
+                glowAlpha = 0f,
+                accentTint = (0.34f * activeEnv).coerceIn(0f, 0.48f),
+                underlineFraction = 0f,
+                scaleX = sx,
+                scaleY = sy,
+                inkBrushAlpha = brushAlpha,
+                slantedReveal = true,
+            )
+        }
+
+        LyricsMotionStyle.STAGE_FLIP ->
+            when {
+                positionMs < wordStartMs ->
+                    WordKineticPose(
+                        fillFraction = 0f,
+                        dyDp = 2.0f * clampedIntensity,
+                        dxDp = 0f,
+                        scale = 0.87f,
+                        glowAlpha = 0f,
+                        accentTint = 0f,
+                        underlineFraction = 0f,
+                        scaleX = 0.98f,
+                        scaleY = 0.76f,
+                        unsungAlphaMul = 0.70f,
+                    )
+
+                positionMs <= safeEnd -> {
+                    val flip = sin(fill * PI).toFloat().coerceAtLeast(0f)
+                    val sy = (0.86f + 0.22f * flip + 0.14f * fill).coerceIn(0.76f, 1.08f)
+                    val sx = 1f + 0.02f * activeEnv * clampedIntensity
+                    WordKineticPose(
+                        fillFraction = fill,
+                        dyDp = -1.5f * activeEnv * clampedIntensity,
+                        dxDp = 0f,
+                        scale = sy,
+                        glowAlpha = (0.22f * activeEnv).coerceIn(0f, 0.35f),
+                        accentTint = (0.22f * activeEnv).coerceIn(0f, 0.35f),
+                        underlineFraction = 0f,
+                        scaleX = sx,
+                        scaleY = sy,
+                    )
+                }
+
+                else ->
+                    WordKineticPose(
+                        fillFraction = 1f,
+                        dyDp = 0f,
+                        dxDp = 0f,
+                        scale = 0.98f,
+                        glowAlpha = 0f,
+                        accentTint = 0f,
+                        underlineFraction = 0f,
+                        scaleX = 1f,
+                        scaleY = 0.96f,
+                    )
+            }
+
+        LyricsMotionStyle.TYPE_PULSE -> {
+            val cursorAlpha =
+                when {
+                    positionMs in wordStartMs..safeEnd -> 1f
+                    positionMs in (safeEnd + 1L)..(safeEnd + 360L) -> {
+                        val since = (positionMs - safeEnd).toFloat()
+                        val fade = (1f - since / 360f).coerceIn(0f, 1f)
+                        val pulse = 0.5f + 0.5f * sin((since / 90f) * PI).toFloat()
+                        (pulse * fade).coerceIn(0f, 1f)
+                    }
+                    else -> 0f
+                }
+            WordKineticPose(
+                fillFraction = fill,
+                dyDp = -0.8f * activeEnv * clampedIntensity,
+                dxDp = 0f,
+                scale = 1f + 0.02f * activeEnv * clampedIntensity,
+                glowAlpha = 0f,
+                accentTint = (0.24f * activeEnv).coerceIn(0f, 0.35f),
+                underlineFraction = 0f,
+                hardReveal = true,
+                typeCursorAlpha = cursorAlpha,
+            )
+        }
+
+        LyricsMotionStyle.GRAVITY_DROP -> {
+            if (positionMs < wordStartMs) {
+                WordKineticPose(
+                    fillFraction = 0f,
+                    dyDp = -6.2f * clampedIntensity,
+                    dxDp = 0f,
+                    scale = 0.98f,
+                    glowAlpha = 0f,
+                    accentTint = 0f,
+                    underlineFraction = 0f,
+                    unsungAlphaMul = 0.68f,
+                )
+            } else {
+                val elapsedSec = ((positionMs - wordStartMs).toFloat() / 1000f).coerceIn(0f, 0.9f)
+                val wave = (exp(-5.4 * elapsedSec) * cos(14.5 * elapsedSec)).toFloat()
+                val impact = (exp(-8.5 * elapsedSec) * sin(14.5 * elapsedSec)).toFloat().coerceAtLeast(0f)
+                val sx = 1f + 0.065f * impact * eBoost * clampedIntensity
+                val sy = 1f - 0.075f * impact * eBoost * clampedIntensity
+                WordKineticPose(
+                    fillFraction = fill,
+                    dyDp = (-6.2f * wave * eBoost * clampedIntensity).coerceIn(-8f, 3.2f),
+                    dxDp = 0f,
+                    scale = 1f + 0.02f * activeEnv * clampedIntensity,
+                    glowAlpha = (0.18f * activeEnv).coerceIn(0f, 0.28f),
+                    accentTint = (0.30f * activeEnv).coerceIn(0f, 0.45f),
+                    underlineFraction = 0f,
+                    scaleX = sx,
+                    scaleY = sy,
+                )
+            }
         }
 
         LyricsMotionStyle.SCENE_SYNC, LyricsMotionStyle.CLASSIC ->

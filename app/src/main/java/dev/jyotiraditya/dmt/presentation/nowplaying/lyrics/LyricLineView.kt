@@ -1,5 +1,6 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying.lyrics
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -17,6 +18,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,8 +79,14 @@ internal fun LyricLineView(
     val passed = state == LineState.PASSED
     val activeScaleTarget =
         when {
-            !active || !synced -> if (!synced) 1f else RESTING_SCALE
-            motion == LyricsMotionStyle.KINETIC_BOUNCE -> 1.025f
+            !active || !synced ->
+                when {
+                    !synced -> 1f
+                    motion == LyricsMotionStyle.CINEMA_FOCUS -> 0.94f
+                    else -> RESTING_SCALE
+                }
+            motion == LyricsMotionStyle.CINEMA_FOCUS -> 1.032f
+            motion == LyricsMotionStyle.KINETIC_BOUNCE || motion == LyricsMotionStyle.GRAVITY_DROP -> 1.025f
             motion == LyricsMotionStyle.WAVE_DRIFT -> 1.012f
             else -> 1f
         }
@@ -86,10 +96,10 @@ internal fun LyricLineView(
             animationSpec =
                 spring(
                     dampingRatio =
-                        if (motion == LyricsMotionStyle.KINETIC_BOUNCE) 0.72f
+                        if (motion == LyricsMotionStyle.KINETIC_BOUNCE || motion == LyricsMotionStyle.GRAVITY_DROP) 0.72f
                         else Spring.DampingRatioNoBouncy,
                     stiffness =
-                        if (motion == LyricsMotionStyle.KINETIC_BOUNCE) Spring.StiffnessMediumLow
+                        if (motion == LyricsMotionStyle.KINETIC_BOUNCE || motion == LyricsMotionStyle.GRAVITY_DROP) Spring.StiffnessMediumLow
                         else Spring.StiffnessLow,
                 ),
             label = "lineScale",
@@ -102,32 +112,56 @@ internal fun LyricLineView(
         targetValue =
             when {
                 motion == LyricsMotionStyle.KINETIC_BOUNCE && synced && !active && !passed && shown.sectionStart -> 12.dp
-                motion == LyricsMotionStyle.SHINKAI_GLOW && passed -> (-5).dp
-                else -> 0.dp
-            },
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
-        label = "lineDriftY",
-    )
-    val lineSlideX by animateDpAsState(
-        targetValue =
-            when {
-                motion == LyricsMotionStyle.CUT_IMPACT && synced && !active ->
-                    if (shown.voice == Voice.SECONDARY) 14.dp else (-14).dp
-                motion == LyricsMotionStyle.WAVE_DRIFT && synced && !active && shown.voice == Voice.SECONDARY ->
-                    8.dp
+                motion == LyricsMotionStyle.GRAVITY_DROP && synced && !active && !passed -> (-8).dp
+                (motion == LyricsMotionStyle.SHINKAI_GLOW || motion == LyricsMotionStyle.ECHO_TRAIL) && passed -> (-6).dp
                 else -> 0.dp
             },
         animationSpec =
-            if (motion == LyricsMotionStyle.CUT_IMPACT) {
-                tween(210)
+            spring(
+                dampingRatio = if (motion == LyricsMotionStyle.GRAVITY_DROP) 0.62f else 0.86f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        label = "lineDriftY",
+    )
+    val entrySlideX = remember { Animatable(0f) }
+    LaunchedEffect(active, motion, shown.voice) {
+        if ((motion == LyricsMotionStyle.CUT_IMPACT || motion == LyricsMotionStyle.PRISM_GLITCH) && synced && active) {
+            // Slide inward from inside the padding bounds so inactive or active lines never overflow the margin.
+            val inwardDp = if (shown.voice == Voice.SECONDARY) -12f else 12f
+            entrySlideX.snapTo(inwardDp)
+            entrySlideX.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(if (motion == LyricsMotionStyle.PRISM_GLITCH) 120 else 190),
+            )
+        } else {
+            entrySlideX.snapTo(0f)
+        }
+    }
+    val lineSlideX by animateDpAsState(
+        targetValue =
+            if (motion == LyricsMotionStyle.WAVE_DRIFT && synced && !active && shown.voice == Voice.SECONDARY) {
+                (-6).dp
             } else {
-                spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)
+                0.dp
             },
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
         label = "lineSlideX",
     )
+    val lineRotationX by animateFloatAsState(
+        targetValue =
+            when {
+                motion != LyricsMotionStyle.STAGE_FLIP || !synced || active -> 0f
+                passed -> -12f
+                else -> 20f
+            },
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+        label = "lineRotationX",
+    )
+    val hasEntryAccentBar =
+        motion == LyricsMotionStyle.CUT_IMPACT || motion == LyricsMotionStyle.INK_BRUSH
     val cutBarProgress = remember { Animatable(0f) }
     LaunchedEffect(active, motion, shown.sectionStart) {
-        if (motion == LyricsMotionStyle.CUT_IMPACT && active) {
+        if (hasEntryAccentBar && active) {
             cutBarProgress.snapTo(0f)
             cutBarProgress.animateTo(1f, tween(110))
             cutBarProgress.animateTo(
@@ -184,12 +218,12 @@ internal fun LyricLineView(
                     },
                 )
                 .then(
-                    if (motion == LyricsMotionStyle.CUT_IMPACT) {
+                    if (hasEntryAccentBar) {
                         Modifier.drawBehind {
                             val p = cutBarProgress.value
                             if (p > 0.01f) {
                                 val barH = (size.height - 10.dp.toPx()).coerceAtLeast(4f) * p
-                                val barW = 3.dp.toPx()
+                                val barW = (if (motion == LyricsMotionStyle.INK_BRUSH) 2.5.dp else 3.dp).toPx()
                                 val barX =
                                     if (shown.voice == Voice.SECONDARY) size.width - barW else 0f
                                 val barY = (size.height - barH) / 2f
@@ -208,11 +242,24 @@ internal fun LyricLineView(
                     },
                 )
                 .padding(top = if (shown.sectionStart) SECTION_GAP else LINE_GAP, bottom = LINE_GAP)
+                .then(
+                    if (motion == LyricsMotionStyle.CINEMA_FOCUS && synced && !active) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Modifier.blur(2.dp, BlurredEdgeTreatment.Unbounded)
+                        } else {
+                            Modifier.alpha(0.62f)
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                    translationX = lineSlideX.toPx()
+                    translationX = (lineSlideX + entrySlideX.value.dp).toPx()
                     translationY = lineDriftY.toPx()
+                    rotationX = lineRotationX
+                    cameraDistance = 12f * density
                     transformOrigin = align.origin(rightToLeft)
                 },
     ) {
@@ -300,14 +347,20 @@ private fun RunText(
                 else -> colors.unsung
             }
         val shadow =
-            if (lineActive && motion == LyricsMotionStyle.SHINKAI_GLOW) {
-                Shadow(
-                    color = lerp(color, accent, 0.45f).copy(alpha = 0.55f),
-                    offset = Offset.Zero,
-                    blurRadius = 18f,
-                )
-            } else {
-                null
+            when {
+                lineActive && motion == LyricsMotionStyle.SHINKAI_GLOW ->
+                    Shadow(
+                        color = lerp(color, accent, 0.45f).copy(alpha = 0.55f),
+                        offset = Offset.Zero,
+                        blurRadius = 18f,
+                    )
+                lineActive && motion == LyricsMotionStyle.NEON_SURGE ->
+                    Shadow(
+                        color = lerp(color, accent, 0.65f).copy(alpha = 0.72f),
+                        offset = Offset.Zero,
+                        blurRadius = 24f,
+                    )
+                else -> null
             }
         BasicText(
             text = run.text,
@@ -331,14 +384,20 @@ private fun TranslationSubtitle(
     val inkColor by
         animateColorAsStateCompat(target = if (lineActive) activeTint else idleTint)
     val shadow =
-        if (lineActive && motion == LyricsMotionStyle.SHINKAI_GLOW) {
-            Shadow(
-                color = accent.copy(alpha = 0.35f),
-                offset = Offset.Zero,
-                blurRadius = 12f,
-            )
-        } else {
-            null
+        when {
+            lineActive && motion == LyricsMotionStyle.SHINKAI_GLOW ->
+                Shadow(
+                    color = accent.copy(alpha = 0.35f),
+                    offset = Offset.Zero,
+                    blurRadius = 12f,
+                )
+            lineActive && motion == LyricsMotionStyle.NEON_SURGE ->
+                Shadow(
+                    color = accent.copy(alpha = 0.48f),
+                    offset = Offset.Zero,
+                    blurRadius = 16f,
+                )
+            else -> null
         }
     val style =
         remember(align, inkColor, shadow) {

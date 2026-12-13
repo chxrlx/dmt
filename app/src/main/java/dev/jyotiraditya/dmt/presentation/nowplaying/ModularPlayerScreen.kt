@@ -169,7 +169,8 @@ internal fun ModularPlayerScreen(
         animationSpec = tween(450),
         label = "modSceneTint",
     )
-    val activeField = effectivePlayerField(field, style, scene)
+    val activeField = effectivePlayerField(field, style, scene, tintWithCover = state.settings.ambientSceneTint)
+    val animatedCoverField by animateFieldAsState(field)
     val hasAmbientVisuals = scene != AmbientScene.NONE || style == PlayerStyle.ATMOSPHERE
     val targetGround =
         when (stage) {
@@ -363,6 +364,7 @@ internal fun ModularPlayerScreen(
                     visibility = backVisibility,
                     crossfade = sceneCrossfade,
                     tintStrength = { sceneTintStrength },
+                    coverField = animatedCoverField,
                 )
                 .atmosphereBackdrop(
                     palette = atmospherePalette,
@@ -640,6 +642,7 @@ internal fun ModularPlayerScreen(
                     visibility = frontVisibility,
                     crossfade = sceneCrossfade,
                     tintStrength = { sceneTintStrength },
+                    coverField = animatedCoverField,
                 ),
         )
     }

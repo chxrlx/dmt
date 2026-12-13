@@ -814,8 +814,25 @@ private fun StageLyricsHero(
             AnimatedContent(
                 targetState = StageVocalKey(activeSource, preview.primary, preview.isSynced),
                 transitionSpec = {
-                    (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
-                        (fadeOut(tween(130)) + slideOutVertically(tween(170)) { -it / 3 })
+                    when (motion) {
+                        LyricsMotionStyle.CUT_IMPACT, LyricsMotionStyle.PRISM_GLITCH ->
+                            (fadeIn(tween(110)) + slideInVertically(tween(130)) { it / 2 }) togetherWith
+                                (fadeOut(tween(80)) + slideOutVertically(tween(110)) { -it / 2 })
+
+                        LyricsMotionStyle.GRAVITY_DROP ->
+                            (fadeIn(tween(170)) + slideInVertically(tween(200)) { -it / 2 }) togetherWith
+                                (fadeOut(tween(120)) + slideOutVertically(tween(160)) { it / 3 })
+
+                        LyricsMotionStyle.SHINKAI_GLOW,
+                        LyricsMotionStyle.CINEMA_FOCUS,
+                        LyricsMotionStyle.NEON_SURGE,
+                        LyricsMotionStyle.ECHO_TRAIL ->
+                            fadeIn(tween(250)) togetherWith fadeOut(tween(190))
+
+                        else ->
+                            (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
+                                (fadeOut(tween(130)) + slideOutVertically(tween(170)) { -it / 3 })
+                    }
                 },
                 label = "stagePrimaryLyric",
             ) { target ->

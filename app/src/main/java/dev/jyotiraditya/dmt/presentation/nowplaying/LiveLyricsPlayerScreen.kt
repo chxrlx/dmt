@@ -180,7 +180,7 @@ internal fun LiveLyricsPlayerScreen(
         animationSpec = tween(450),
         label = "liveSceneTint",
     )
-    val activeField = effectivePlayerField(field, style, scene)
+    val activeField = effectivePlayerField(field, style, scene, tintWithCover = state.settings.ambientSceneTint)
     val hasAmbientVisuals = scene != AmbientScene.NONE || style == PlayerStyle.ATMOSPHERE
     val targetGround =
         when (level) {
@@ -380,6 +380,7 @@ internal fun LiveLyricsPlayerScreen(
                     visibility = backVisibility,
                     crossfade = sceneCrossfade,
                     tintStrength = { sceneTintStrength },
+                    coverField = vinylTint,
                 )
                 .atmosphereBackdrop(
                     palette = atmospherePalette,
@@ -682,6 +683,7 @@ internal fun LiveLyricsPlayerScreen(
                     visibility = frontVisibility,
                     crossfade = sceneCrossfade,
                     tintStrength = { sceneTintStrength },
+                    coverField = vinylTint,
                 ),
         )
     }

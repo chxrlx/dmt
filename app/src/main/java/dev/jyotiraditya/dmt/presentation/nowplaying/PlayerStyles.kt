@@ -106,18 +106,20 @@ internal fun effectivePlayerField(
     coverField: Color,
     style: PlayerStyle,
     scene: AmbientScene = AmbientScene.NONE,
+    tintWithCover: Boolean = false,
 ): Color =
     when (scene) {
-        AmbientScene.STORM -> StormNight
-        AmbientScene.NEBULA -> NebulaVoid
-        AmbientScene.AURORA -> AuroraNight
-        AmbientScene.WINDOW_RAIN -> WindowGlassNight
-        AmbientScene.RAINY_CHILL -> RainyNight
-        AmbientScene.SUNLIT -> SunlitDusk
-        AmbientScene.EMBERS -> EmberCharcoal
-        AmbientScene.SNOWFALL -> WinterNight
-        AmbientScene.AUTO -> Night
         AmbientScene.NONE -> if (style == PlayerStyle.ATMOSPHERE) Night else coverField
+        AmbientScene.AUTO -> if (tintWithCover) coverField else Night
+        AmbientScene.STORM,
+        AmbientScene.NEBULA,
+        AmbientScene.AURORA,
+        AmbientScene.WINDOW_RAIN,
+        AmbientScene.RAINY_CHILL,
+        AmbientScene.SUNLIT,
+        AmbientScene.EMBERS,
+        AmbientScene.SNOWFALL ->
+            if (tintWithCover) tintedSceneGround(coverField, scene) else classicSceneGround(scene)
     }
 
 /** Smoothly maps [progress] within [start]..[end] using cubic smoothstep. */

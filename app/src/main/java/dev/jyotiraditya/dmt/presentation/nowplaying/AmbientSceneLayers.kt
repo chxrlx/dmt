@@ -47,9 +47,11 @@ uniform float2 uResolution;
 uniform float uTime;
 uniform float3 uPrimary;
 uniform float3 uSecondary;
+uniform float3 uField;
 uniform float uFlash;
 uniform float2 uFlashPos;
 uniform float uTint;
+uniform float uLightMode;
 uniform float uVisibility;
 
 float2 hash2(float2 p) {
@@ -117,16 +119,36 @@ half4 main(float2 fragCoord) {
     float lowMist = smoothstep(0.52, 1.0, uv.y) * (0.10 + 0.08 * scud);
 
     float tint = clamp(uTint, 0.0, 1.0);
-    float3 nightSky = float3(0.032, 0.042, 0.066);
-    float3 cloudDark = float3(0.055, 0.072, 0.110);
-    float3 cloudMid = mix(float3(0.11, 0.15, 0.23), uPrimary * 0.56 + float3(0.06, 0.08, 0.12), 0.58 * tint);
-    float3 flashCol = mix(float3(0.74, 0.88, 1.0), mix(uPrimary, uSecondary, 0.35), 0.56 * tint);
+    float lm = clamp(uLightMode, 0.0, 1.0);
 
+    float3 nightSky = float3(0.032, 0.042, 0.066);
+    float3 skyDark = mix(nightSky, uField * 0.34 + uPrimary * 0.14, tint);
+    float3 skyLight = clamp(uField * 0.94, 0.0, 1.0);
+    float3 sky = mix(skyDark, skyLight, lm);
+
+    float3 baseCloudDark = mix(float3(0.055, 0.072, 0.110), uField * 0.52 + uSecondary * 0.14, tint);
+    float3 lightCloudShadow = clamp(mix(uField * 0.72, uSecondary * 0.45, 0.22), 0.0, 1.0);
+    float3 cloudDark = mix(baseCloudDark, lightCloudShadow, lm);
+
+    float3 baseCloudMid = mix(float3(0.11, 0.15, 0.23), mix(uPrimary, uField, 0.30) * 0.92 + float3(0.06, 0.06, 0.06), tint);
+    float3 lightCloudBright = mix(uField, float3(0.99, 0.992, 0.995), 0.86);
+    float3 cloudMid = mix(baseCloudMid, lightCloudBright, lm);
+
+    float3 cEdgeDark = mix(float3(0.68, 0.80, 0.96), mix(uPrimary, float3(1.0, 1.0, 1.0), 0.42), tint);
     float3 cloudCol = mix(cloudDark, cloudMid, smoothstep(0.25, 0.82, scud));
-    float3 col = mix(nightSky, cloudCol, cloud * 0.82 * uVisibility);
-    col += cloudMid * lowMist * 0.55 * uVisibility;
-    col += flashCol * scatter * 0.72 * uVisibility;
-    return half4(clamp(col, 0.0, 1.0), uVisibility);
+    cloudCol = mix(cloudCol, mix(cEdgeDark, float3(1.0, 1.0, 1.0), lm), silverRim * cloud * 0.22 * (0.45 + 0.55 * lm));
+
+    float3 col = mix(sky, cloudCol, cloud * 0.86);
+    col = mix(col, cloudMid, lowMist * 0.45);
+
+    float3 darkModeFlashCol = mix(float3(0.76, 0.90, 1.0), mix(uPrimary, float3(1.0, 1.0, 1.0), 0.50), tint);
+    col += darkModeFlashCol * scatter * 0.78 * (1.0 - lm);
+
+    float3 lightFlashDarkCol = clamp(uField * 0.28, 0.0, 1.0);
+    float totalFlash = clamp(scatter * 0.85, 0.0, 1.0);
+    col = mix(col, lightFlashDarkCol, totalFlash * 0.48 * lm);
+
+    return half4(clamp(col, 0.0, 1.0) * uVisibility, uVisibility);
 }
 """
 
@@ -136,7 +158,9 @@ uniform float uTime;
 uniform float3 uPrimary;
 uniform float3 uSecondary;
 uniform float3 uTertiary;
+uniform float3 uField;
 uniform float uTint;
+uniform float uLightMode;
 uniform float uVisibility;
 
 float2 hash2(float2 p) {
@@ -214,29 +238,42 @@ half4 main(float2 fragCoord) {
     float coreGlow2 = exp(-length(p - core2) * 3.8) * (0.85 + 0.15 * cos(uTime * 0.52 + 1.2));
 
     float tint = clamp(uTint, 0.0, 1.0);
+    float lm = clamp(uLightMode, 0.0, 1.0);
     float3 pCol = mix(float3(0.24, 0.56, 0.96), uPrimary, tint);
     float3 sCol = mix(float3(0.18, 0.82, 0.78), uSecondary, tint);
     float3 tCol = mix(float3(0.86, 0.38, 0.56), uTertiary, tint);
 
-    float3 voidCol = float3(0.012, 0.016, 0.031);
-    float3 veilCol = mix(tCol * 0.55, pCol * 0.72, smoothstep(0.32, 0.78, nFine));
-    float3 cloudCol = mix(pCol * 0.82, sCol * 0.92, smoothstep(0.40, 0.88, nFine));
-    float3 rimTint = mix(pCol, float3(1.0, 0.94, 0.88), 0.45);
-    float3 nurseryTint = mix(sCol, float3(0.86, 0.93, 1.0), 0.42);
+    float3 voidCol = mix(float3(0.012, 0.016, 0.031), uField * 0.24 + pCol * 0.06, tint);
+    float3 veilCol = mix(tCol * 0.58, pCol * 0.76, smoothstep(0.32, 0.78, nFine));
+    float3 cloudCol = mix(pCol * 0.86, sCol * 0.94, smoothstep(0.40, 0.88, nFine));
+    float3 rimTint = mix(pCol, float3(1.0, 0.94, 0.88), 0.42);
+    float3 nurseryTint = mix(sCol, float3(0.86, 0.93, 1.0), 0.40);
 
     float ridge = clamp(1.0 - abs(nMain - nFine) * 3.2, 0.0, 1.0);
     float ionization = pow(ridge, 3.4) * bandMask;
 
-    float3 gas = veilCol * veil * 0.42;
-    gas += cloudCol * gasDensity * (0.48 + 0.62 * rimLight);
-    gas += rimTint * gasDensity * rimLight * 0.24;
+    float3 gas = veilCol * veil * 0.46;
+    gas += cloudCol * gasDensity * (0.50 + 0.64 * rimLight);
+    gas += rimTint * gasDensity * rimLight * 0.26;
     gas *= transmit;
-    gas += rimTint * coreGlow1 * 0.40 * (0.45 + 0.55 * transmit);
-    gas += nurseryTint * coreGlow2 * 0.34 * (0.45 + 0.55 * transmit);
-    gas += mix(pCol, float3(0.95, 0.97, 1.0), 0.42) * ionization * 0.36 * transmit;
+    gas += rimTint * coreGlow1 * 0.42 * (0.45 + 0.55 * transmit);
+    gas += nurseryTint * coreGlow2 * 0.36 * (0.45 + 0.55 * transmit);
+    gas += mix(pCol, float3(0.95, 0.97, 1.0), 0.42) * ionization * 0.38 * transmit;
 
     float vignette = 1.0 - smoothstep(0.42, 1.18, length(p));
-    float3 col = voidCol + gas * (0.58 + 0.42 * vignette);
+    float3 darkCol = voidCol + gas * (0.60 + 0.40 * vignette);
+
+    // Luminous light-cover cosmos: pearl-white sculpted gas + deep ink/cover dust lanes.
+    float3 lightSky = clamp(uField * 0.95, 0.0, 1.0);
+    float3 pearlGas = mix(uField, float3(0.99, 0.992, 0.996), 0.84);
+    float3 accentMist = mix(uField * 0.82, mix(sCol, pCol, 0.5), 0.28);
+    float3 dustInk = mix(uField * 0.36, sCol * 0.42, 0.45);
+    float3 lightCol = mix(lightSky, accentMist, veil * 0.65);
+    lightCol = mix(lightCol, pearlGas, clamp(gasDensity * (0.55 + 0.45 * rimLight) + coreGlow1 * 0.50 + coreGlow2 * 0.42, 0.0, 1.0));
+    lightCol = mix(lightCol, dustInk, dustLane * 0.72);
+    lightCol = mix(lightCol, float3(0.99, 0.995, 1.0), ionization * 0.55 * transmit);
+
+    float3 col = mix(darkCol, lightCol, lm);
     return half4(clamp(col, 0.0, 1.0) * uVisibility, uVisibility);
 }
 """
@@ -414,6 +451,7 @@ internal fun Modifier.ambientSceneBackLayer(
     visibility: () -> Float,
     crossfade: AmbientSceneCrossfade? = null,
     tintStrength: () -> Float = { 1f },
+    coverField: Color = Color.Black,
 ): Modifier = composed {
     val activeCurrent = crossfade?.current ?: scene
     val activePrev = crossfade?.previous?.takeIf { crossfade.progress < 0.999f }
@@ -446,6 +484,7 @@ internal fun Modifier.ambientSceneBackLayer(
             val vis = visibility().coerceIn(0f, 1f)
             if (vis <= 0.01f) return@drawBehind
             val tStr = tintStrength().coerceIn(0f, 1f)
+            val tintPalette = resolveSceneTintPalette(coverField, palette, tStr)
 
             fun drawOneBack(target: AmbientScene, alphaVis: Float) {
                 if (alphaVis <= 0.01f) return
@@ -454,11 +493,11 @@ internal fun Modifier.ambientSceneBackLayer(
                     AmbientScene.STORM -> {
                         val storm = controller.storm
                         if (shader != null) {
-                            drawStormShader(shader, platformPaint, storm, palette, tStr, alphaVis)
+                            drawStormShader(shader, platformPaint, storm, tintPalette, alphaVis)
                         } else {
-                            drawStormFallback(storm, palette.primary, tStr, alphaVis)
+                            drawStormFallback(storm, tintPalette, alphaVis)
                         }
-                        drawRainLayer(storm, foreground = false, visibility = alphaVis)
+                        drawRainLayer(storm, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.NEBULA -> {
@@ -467,14 +506,13 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 time = controller.elapsedSec,
-                                palette = palette,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawNebulaFallback(controller.elapsedSec, palette, tStr, alphaVis)
+                            drawNebulaFallback(controller.elapsedSec, tintPalette, alphaVis)
                         }
-                        drawNebulaStars(controller.stars, controller.elapsedSec, palette, tStr, alphaVis)
+                        drawNebulaStars(controller.stars, controller.elapsedSec, tintPalette, alphaVis)
                     }
 
                     AmbientScene.AURORA -> {
@@ -483,14 +521,13 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 sim = controller.aurora,
-                                palette = palette,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawAuroraFallback(controller.aurora, palette, tStr, alphaVis)
+                            drawAuroraFallback(controller.aurora, tintPalette, alphaVis)
                         }
-                        drawAuroraSky(controller.aurora, palette, tStr, alphaVis)
+                        drawAuroraSky(controller.aurora, tintPalette, alphaVis)
                     }
 
                     AmbientScene.WINDOW_RAIN -> {
@@ -499,17 +536,15 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 timeSec = controller.windowRain.timeSec,
-                                palette = palette,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawWindowRainFallback(controller.windowRain.timeSec, palette, tStr, alphaVis)
+                            drawWindowRainFallback(controller.windowRain.timeSec, tintPalette, alphaVis)
                         }
                         drawWindowRainGlass(
                             sim = controller.windowRain,
-                            palette = palette,
-                            tintStrength = tStr,
+                            tint = tintPalette,
                             shaderActive = shader != null,
                             visibility = alphaVis,
                         )
@@ -521,15 +556,13 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 time = controller.rainyChill.timeSec,
-                                primary = palette.primary,
-                                secondary = palette.secondary,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawRainyChillFallback(controller.rainyChill.timeSec, palette, tStr, alphaVis)
+                            drawRainyChillFallback(controller.rainyChill.timeSec, tintPalette, alphaVis)
                         }
-                        drawRainyChillDrops(controller.rainyChill, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawRainyChillDrops(controller.rainyChill, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.SUNLIT -> {
@@ -538,15 +571,13 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 time = controller.sunlit.timeSec,
-                                primary = palette.primary,
-                                secondary = palette.secondary,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawSunlitFallback(palette, tStr, alphaVis)
+                            drawSunlitFallback(tintPalette, alphaVis)
                         }
-                        drawSunlitMotes(controller.sunlit, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawSunlitMotes(controller.sunlit, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.EMBERS -> {
@@ -555,15 +586,13 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 time = controller.embers.timeSec,
-                                primary = palette.primary,
-                                secondary = palette.secondary,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawEmbersFallback(controller.embers.timeSec, palette, tStr, alphaVis)
+                            drawEmbersFallback(controller.embers.timeSec, tintPalette, alphaVis)
                         }
-                        drawEmbers(controller.embers, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawEmbers(controller.embers, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.SNOWFALL -> {
@@ -572,15 +601,13 @@ internal fun Modifier.ambientSceneBackLayer(
                                 shader = shader,
                                 paint = platformPaint,
                                 time = controller.snowfall.timeSec,
-                                primary = palette.primary,
-                                secondary = palette.secondary,
-                                tintStrength = tStr,
+                                tint = tintPalette,
                                 visibility = alphaVis,
                             )
                         } else {
-                            drawSnowfallFallback(palette, tStr, alphaVis)
+                            drawSnowfallFallback(tintPalette, alphaVis)
                         }
-                        drawSnowFlakes(controller.snowfall, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawSnowFlakes(controller.snowfall, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.NONE, AmbientScene.AUTO -> Unit
@@ -602,54 +629,54 @@ internal fun Modifier.ambientSceneBackLayer(
             val vis = visibility().coerceIn(0f, 1f)
             if (vis <= 0.01f) return@drawBehind
             val tStr = tintStrength().coerceIn(0f, 1f)
+            val tintPalette = resolveSceneTintPalette(coverField, palette, tStr)
 
             fun drawOneFallbackBack(target: AmbientScene, alphaVis: Float) {
                 if (alphaVis <= 0.01f) return
                 when (target) {
                     AmbientScene.STORM -> {
-                        drawStormFallback(controller.storm, palette.primary, tStr, alphaVis)
-                        drawRainLayer(controller.storm, foreground = false, visibility = alphaVis)
+                        drawStormFallback(controller.storm, tintPalette, alphaVis)
+                        drawRainLayer(controller.storm, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.NEBULA -> {
-                        drawNebulaFallback(controller.elapsedSec, palette, tStr, alphaVis)
-                        drawNebulaStars(controller.stars, controller.elapsedSec, palette, tStr, alphaVis)
+                        drawNebulaFallback(controller.elapsedSec, tintPalette, alphaVis)
+                        drawNebulaStars(controller.stars, controller.elapsedSec, tintPalette, alphaVis)
                     }
 
                     AmbientScene.AURORA -> {
-                        drawAuroraFallback(controller.aurora, palette, tStr, alphaVis)
-                        drawAuroraSky(controller.aurora, palette, tStr, alphaVis)
+                        drawAuroraFallback(controller.aurora, tintPalette, alphaVis)
+                        drawAuroraSky(controller.aurora, tintPalette, alphaVis)
                     }
 
                     AmbientScene.WINDOW_RAIN -> {
-                        drawWindowRainFallback(controller.windowRain.timeSec, palette, tStr, alphaVis)
+                        drawWindowRainFallback(controller.windowRain.timeSec, tintPalette, alphaVis)
                         drawWindowRainGlass(
                             sim = controller.windowRain,
-                            palette = palette,
-                            tintStrength = tStr,
+                            tint = tintPalette,
                             shaderActive = false,
                             visibility = alphaVis,
                         )
                     }
 
                     AmbientScene.RAINY_CHILL -> {
-                        drawRainyChillFallback(controller.rainyChill.timeSec, palette, tStr, alphaVis)
-                        drawRainyChillDrops(controller.rainyChill, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawRainyChillFallback(controller.rainyChill.timeSec, tintPalette, alphaVis)
+                        drawRainyChillDrops(controller.rainyChill, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.SUNLIT -> {
-                        drawSunlitFallback(palette, tStr, alphaVis)
-                        drawSunlitMotes(controller.sunlit, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawSunlitFallback(tintPalette, alphaVis)
+                        drawSunlitMotes(controller.sunlit, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.EMBERS -> {
-                        drawEmbersFallback(controller.embers.timeSec, palette, tStr, alphaVis)
-                        drawEmbers(controller.embers, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawEmbersFallback(controller.embers.timeSec, tintPalette, alphaVis)
+                        drawEmbers(controller.embers, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.SNOWFALL -> {
-                        drawSnowfallFallback(palette, tStr, alphaVis)
-                        drawSnowFlakes(controller.snowfall, palette, tStr, foreground = false, visibility = alphaVis)
+                        drawSnowfallFallback(tintPalette, alphaVis)
+                        drawSnowFlakes(controller.snowfall, tintPalette, foreground = false, visibility = alphaVis)
                     }
 
                     AmbientScene.NONE, AmbientScene.AUTO -> Unit
@@ -675,6 +702,7 @@ internal fun Modifier.ambientSceneFrontLayer(
     visibility: () -> Float,
     crossfade: AmbientSceneCrossfade? = null,
     tintStrength: () -> Float = { 1f },
+    coverField: Color = Color.Black,
 ): Modifier = composed {
     val activeCurrent = crossfade?.current ?: scene
     val activePrev = crossfade?.previous?.takeIf { crossfade.progress < 0.999f }
@@ -691,40 +719,40 @@ internal fun Modifier.ambientSceneFrontLayer(
         val vis = visibility().coerceIn(0f, 1f)
         if (vis <= 0.01f) return@drawBehind
         val tStr = tintStrength().coerceIn(0f, 1f)
+        val tintPalette = resolveSceneTintPalette(coverField, palette, tStr)
 
         fun drawOneFront(target: AmbientScene, alphaVis: Float) {
             if (alphaVis <= 0.01f) return
             when (target) {
                 AmbientScene.STORM -> {
                     val storm = controller.storm
-                    drawRainLayer(storm, foreground = true, visibility = alphaVis)
-                    drawRipples(storm, alphaVis)
-                    drawSplashes(storm, alphaVis)
-                    drawEdgeBeads(storm, alphaVis)
-                    drawBoltAndImpact(storm, palette.primary, tStr, alphaVis)
-                    drawSparks(storm, alphaVis)
+                    drawRainLayer(storm, tintPalette, foreground = true, visibility = alphaVis)
+                    drawRipples(storm, tintPalette, alphaVis)
+                    drawSplashes(storm, tintPalette, alphaVis)
+                    drawEdgeBeads(storm, tintPalette, alphaVis)
+                    drawBoltAndImpact(storm, tintPalette, alphaVis)
+                    drawSparks(storm, tintPalette, alphaVis)
                 }
 
-                AmbientScene.NEBULA -> drawNebulaForegroundMotes(controller.stars, controller.elapsedSec, alphaVis)
+                AmbientScene.NEBULA -> drawNebulaForegroundMotes(controller.stars, controller.elapsedSec, tintPalette, alphaVis)
 
-                AmbientScene.AURORA -> drawAuroraForeground(controller.aurora, palette, tStr, alphaVis)
+                AmbientScene.AURORA -> drawAuroraForeground(controller.aurora, tintPalette, alphaVis)
 
                 AmbientScene.WINDOW_RAIN ->
                     drawWindowRainFront(
                         sim = controller.windowRain,
-                        palette = palette,
-                        tintStrength = tStr,
+                        tint = tintPalette,
                         shaderActive = windowRainShaderAvailable,
                         visibility = alphaVis,
                     )
 
-                AmbientScene.RAINY_CHILL -> drawRainyChillFront(controller.rainyChill, palette, tStr, alphaVis)
+                AmbientScene.RAINY_CHILL -> drawRainyChillFront(controller.rainyChill, tintPalette, alphaVis)
 
-                AmbientScene.SUNLIT -> drawSunlitMotes(controller.sunlit, palette, tStr, foreground = true, visibility = alphaVis)
+                AmbientScene.SUNLIT -> drawSunlitMotes(controller.sunlit, tintPalette, foreground = true, visibility = alphaVis)
 
-                AmbientScene.EMBERS -> drawEmbers(controller.embers, palette, tStr, foreground = true, visibility = alphaVis)
+                AmbientScene.EMBERS -> drawEmbers(controller.embers, tintPalette, foreground = true, visibility = alphaVis)
 
-                AmbientScene.SNOWFALL -> drawSnowfallFront(controller.snowfall, palette, tStr, alphaVis)
+                AmbientScene.SNOWFALL -> drawSnowfallFront(controller.snowfall, tintPalette, alphaVis)
 
                 AmbientScene.NONE, AmbientScene.AUTO -> Unit
             }
@@ -751,18 +779,19 @@ private fun DrawScope.drawStormShader(
     shader: RuntimeShader,
     paint: PlatformPaint,
     storm: StormSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val flash = maxOf(storm.cloudFlash, storm.boltIntensity() * 0.92f).coerceIn(0f, 1f)
     shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
     shader.setFloatUniform("uTime", storm.timeSec)
-    shader.setFloatUniform("uPrimary", palette.primary.red, palette.primary.green, palette.primary.blue)
-    shader.setFloatUniform("uSecondary", palette.secondary.red, palette.secondary.green, palette.secondary.blue)
+    shader.setFloatUniform("uPrimary", tint.primary.red, tint.primary.green, tint.primary.blue)
+    shader.setFloatUniform("uSecondary", tint.secondary.red, tint.secondary.green, tint.secondary.blue)
+    shader.setFloatUniform("uField", tint.field.red, tint.field.green, tint.field.blue)
     shader.setFloatUniform("uFlash", flash)
     shader.setFloatUniform("uFlashPos", storm.cloudFlashX, storm.cloudFlashY)
-    shader.setFloatUniform("uTint", tintStrength.coerceIn(0f, 1f))
+    shader.setFloatUniform("uTint", tint.tintStrength)
+    shader.setFloatUniform("uLightMode", tint.lightMode)
     shader.setFloatUniform("uVisibility", visibility)
     paint.shader = shader
     drawIntoCanvas { canvas ->
@@ -775,16 +804,17 @@ private fun DrawScope.drawNebulaShader(
     shader: RuntimeShader,
     paint: PlatformPaint,
     time: Float,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
     shader.setFloatUniform("uTime", time)
-    shader.setFloatUniform("uPrimary", palette.primary.red, palette.primary.green, palette.primary.blue)
-    shader.setFloatUniform("uSecondary", palette.secondary.red, palette.secondary.green, palette.secondary.blue)
-    shader.setFloatUniform("uTertiary", palette.tertiary.red, palette.tertiary.green, palette.tertiary.blue)
-    shader.setFloatUniform("uTint", tintStrength.coerceIn(0f, 1f))
+    shader.setFloatUniform("uPrimary", tint.primary.red, tint.primary.green, tint.primary.blue)
+    shader.setFloatUniform("uSecondary", tint.secondary.red, tint.secondary.green, tint.secondary.blue)
+    shader.setFloatUniform("uTertiary", tint.tertiary.red, tint.tertiary.green, tint.tertiary.blue)
+    shader.setFloatUniform("uField", tint.field.red, tint.field.green, tint.field.blue)
+    shader.setFloatUniform("uTint", tint.tintStrength)
+    shader.setFloatUniform("uLightMode", tint.lightMode)
     shader.setFloatUniform("uVisibility", visibility)
     paint.shader = shader
     drawIntoCanvas { canvas ->
@@ -794,20 +824,24 @@ private fun DrawScope.drawNebulaShader(
 
 private fun DrawScope.drawStormFallback(
     storm: StormSimulation,
-    primary: Color,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val flash = maxOf(storm.cloudFlash, storm.boltIntensity() * 0.9f).coerceIn(0f, 1f)
     val drift = sin(storm.timeSec * 0.35f) * size.width * 0.08f
-    val flashTint = lerp(Color(0xFF7CC6FF), primary, 0.56f * tintStrength)
+    val darkFlash = lerp(Color(0xFF7CC6FF), tint.primary, 0.80f * tint.tintStrength)
+    val darkCloud = lerp(Color(0xFF1A2538), tint.secondary, 0.72f * tint.tintStrength)
+    val lightCloud = Color.White
+    val lightFlashInk = tint.inkGlow
+    val flashCenter = lerp(darkFlash, lightFlashInk, tint.lightMode)
+    val cloudGlow = lerp(darkCloud, lightCloud, tint.lightMode)
     drawRect(
         brush =
             Brush.radialGradient(
                 colors =
                     listOf(
-                        flashTint.copy(alpha = (0.14f + flash * 0.36f) * visibility),
-                        Color(0xFF1A2538).copy(alpha = (0.28f + flash * 0.3f) * visibility),
+                        flashCenter.copy(alpha = (0.16f + flash * 0.36f) * visibility),
+                        cloudGlow.copy(alpha = (0.34f + flash * 0.24f) * visibility),
                         Color.Transparent,
                     ),
                 center = Offset(size.width * storm.cloudFlashX + drift, size.height * storm.cloudFlashY),
@@ -818,18 +852,17 @@ private fun DrawScope.drawStormFallback(
 
 private fun DrawScope.drawNebulaFallback(
     time: Float,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val angle = time * 0.22f
-    val c1 = lerp(Color(0xFF3D8FF5), palette.primary, tintStrength)
-    val c2 = lerp(Color(0xFF2ED1C7), palette.secondary, tintStrength)
-    val c3 = lerp(Color(0xFFDB618F), palette.tertiary, tintStrength)
+    val c1 = lerp(lerp(Color(0xFF3D8FF5), tint.primary, tint.tintStrength), Color.White, tint.lightMode * 0.85f)
+    val c2 = lerp(lerp(Color(0xFF2ED1C7), tint.secondary, tint.tintStrength), tint.inkGlow, tint.lightMode * 0.55f)
+    val c3 = lerp(lerp(Color(0xFFDB618F), tint.tertiary, tint.tintStrength), tint.tertiary, tint.lightMode)
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(c1.copy(alpha = 0.42f * visibility), Color.Transparent),
+                colors = listOf(c1.copy(alpha = 0.44f * visibility), Color.Transparent),
                 center = Offset(size.width * (0.35f + 0.14f * cos(angle)), size.height * (0.3f + 0.1f * sin(angle))),
                 radius = size.maxDimension * 0.7f,
             ),
@@ -845,7 +878,7 @@ private fun DrawScope.drawNebulaFallback(
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(c3.copy(alpha = 0.28f * visibility), Color.Transparent),
+                colors = listOf(c3.copy(alpha = 0.30f * visibility), Color.Transparent),
                 center = Offset(size.width * (0.45f + 0.15f * cos(angle + 3.4f)), size.height * 0.78f),
                 radius = size.maxDimension * 0.6f,
             ),
@@ -855,32 +888,33 @@ private fun DrawScope.drawNebulaFallback(
 private fun DrawScope.drawNebulaStars(
     stars: List<NebulaStar>,
     time: Float,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     for (star in stars) {
         val twinkle = 0.48f + 0.52f * (0.5f + 0.5f * sin(time * star.speed + star.phase))
         val cx = star.xFrac * size.width
         val cy = star.yFrac * size.height
-        val tint =
+        val darkStar =
             when (star.tempSlot) {
-                0 -> Color(0xFFC4DCFF)
-                1 -> Color(0xFFFFF9F2)
-                2 -> Color(0xFFFFE0B2)
-                else -> lerp(Color(0xFF9AC6FF), palette.primary, tintStrength).copy(alpha = 0.90f)
+                0 -> lerp(Color(0xFFC4DCFF), tint.secondary, 0.55f * tint.tintStrength)
+                1 -> lerp(Color(0xFFFFF9F2), tint.primary, 0.25f * tint.tintStrength)
+                2 -> lerp(Color(0xFFFFE0B2), tint.tertiary, 0.55f * tint.tintStrength)
+                else -> lerp(Color(0xFF9AC6FF), tint.primary, tint.tintStrength)
             }
+        val starCol = lerp(darkStar, if (star.tempSlot == 1) tint.inkCore else tint.inkGlow, tint.lightMode)
+        val flareCoreCol = lerp(Color.White, tint.inkCore, tint.lightMode)
         val radius = star.radiusScale * 1.0.dp.toPx()
         val alpha = (twinkle * (0.28f + star.magnitude * 0.68f) * visibility).coerceIn(0f, 1f)
 
         if (star.magnitude > 0.48f) {
             drawCircle(
-                color = tint.copy(alpha = (alpha * 0.22f).coerceIn(0f, 1f)),
+                color = starCol.copy(alpha = (alpha * 0.22f).coerceIn(0f, 1f)),
                 radius = radius * 2.6f,
                 center = Offset(cx, cy),
             )
         }
-        drawCircle(color = tint.copy(alpha = alpha), radius = radius, center = Offset(cx, cy))
+        drawCircle(color = starCol.copy(alpha = alpha), radius = radius, center = Offset(cx, cy))
 
         if (star.flare) {
             val spikeArm = radius * (5.2f + 2.4f * twinkle)
@@ -888,7 +922,7 @@ private fun DrawScope.drawNebulaStars(
             drawCircle(
                 brush =
                     Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = (alpha * 0.55f).coerceIn(0f, 1f)), Color.Transparent),
+                        colors = listOf(flareCoreCol.copy(alpha = (alpha * 0.55f).coerceIn(0f, 1f)), Color.Transparent),
                         center = center,
                         radius = spikeArm * 0.85f,
                     ),
@@ -900,11 +934,11 @@ private fun DrawScope.drawNebulaStars(
             for ((lenMul, aMul) in layers) {
                 val arm = spikeArm * lenMul
                 val stroke = (if (lenMul > 0.7f) 0.75.dp else 1.05.dp).toPx()
-                val c = tint.copy(alpha = (alpha * aMul).coerceIn(0f, 1f))
+                val c = starCol.copy(alpha = (alpha * aMul).coerceIn(0f, 1f))
                 drawLine(c, Offset(cx - arm, cy), Offset(cx + arm, cy), strokeWidth = stroke, cap = StrokeCap.Round)
                 drawLine(c, Offset(cx, cy - arm), Offset(cx, cy + arm), strokeWidth = stroke, cap = StrokeCap.Round)
             }
-            drawCircle(color = Color.White.copy(alpha = alpha), radius = radius * 0.85f, center = center)
+            drawCircle(color = flareCoreCol.copy(alpha = alpha), radius = radius * 0.85f, center = center)
         }
     }
 }
@@ -912,9 +946,12 @@ private fun DrawScope.drawNebulaStars(
 private fun DrawScope.drawNebulaForegroundMotes(
     stars: List<NebulaStar>,
     time: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val count = minOf(8, stars.size)
+    val darkMote = lerp(Color.White, tint.primary, 0.45f * tint.tintStrength)
+    val lightMote = tint.inkGlow
     for (i in 0 until count) {
         val star = stars[i + 5]
         val driftX = sin(time * 0.24f + star.phase) * 20.dp.toPx()
@@ -922,8 +959,9 @@ private fun DrawScope.drawNebulaForegroundMotes(
         val cx = star.xFrac * size.width + driftX
         val cy = star.yFrac * size.height + driftY
         val pulse = 0.3f + 0.7f * (0.5f + 0.5f * sin(time * 0.9f + star.phase))
+        val moteCol = lerp(darkMote, if (i % 3 == 0) Color.White else lightMote, tint.lightMode)
         drawCircle(
-            color = Color.White.copy(alpha = (0.18f * pulse * visibility).coerceIn(0f, 1f)),
+            color = moteCol.copy(alpha = ((0.18f + 0.10f * tint.lightMode) * pulse * visibility).coerceIn(0f, 1f)),
             radius = (0.85f + star.magnitude * 0.9f).dp.toPx(),
             center = Offset(cx, cy),
         )
@@ -932,29 +970,34 @@ private fun DrawScope.drawNebulaForegroundMotes(
 
 private fun DrawScope.drawRainLayer(
     storm: StormSimulation,
+    tint: SceneTintPalette,
     foreground: Boolean,
     visibility: Float,
 ) {
     val flashBoost = 1f + storm.boltIntensity() * 0.95f
-    val rainTint = Color(0xFFD0E5FF)
+    val darkRainTrail = lerp(Color(0xFFD0E5FF), tint.primary, 0.65f * tint.tintStrength)
+    val darkRainTip = lerp(Color.White, tint.primary, 0.35f * tint.tintStrength)
+    val rainTrail = lerp(darkRainTrail, tint.inkGlow, tint.lightMode)
+    val rainTip = lerp(darkRainTip, tint.inkCore, tint.lightMode)
+    val contrastGain = 1f + 0.25f * tint.lightMode
     for (drop in storm.raindrops) {
         val isFront = drop.depth >= 0.65f
         if (isFront != foreground) continue
         val speedNorm = hypot(drop.vx, drop.vy).coerceAtLeast(1f)
         val dx = (drop.vx / speedNorm) * drop.length
         val dy = (drop.vy / speedNorm) * drop.length
-        val baseAlpha = (drop.alpha * flashBoost * visibility).coerceIn(0f, 0.88f)
+        val baseAlpha = (drop.alpha * flashBoost * contrastGain * visibility).coerceIn(0f, 0.92f)
         // Soft motion-blurred full streak.
         drawLine(
-            color = rainTint.copy(alpha = (baseAlpha * 0.52f).coerceIn(0f, 1f)),
+            color = rainTrail.copy(alpha = (baseAlpha * 0.56f).coerceIn(0f, 1f)),
             start = Offset(drop.x - dx, drop.y - dy),
             end = Offset(drop.x, drop.y),
             strokeWidth = (if (foreground) 1.25.dp else 0.85.dp).toPx(),
             cap = StrokeCap.Round,
         )
-        // Brighter leading tip (bottom 32% of drop) for crisp high-speed depth.
+        // Crisp leading tip (bottom 32% of drop) for high-speed depth.
         drawLine(
-            color = Color.White.copy(alpha = (baseAlpha * 0.78f).coerceIn(0f, 0.88f)),
+            color = rainTip.copy(alpha = (baseAlpha * 0.84f).coerceIn(0f, 0.94f)),
             start = Offset(drop.x - dx * 0.32f, drop.y - dy * 0.32f),
             end = Offset(drop.x, drop.y),
             strokeWidth = (if (foreground) 1.35.dp else 0.85.dp).toPx(),
@@ -963,8 +1006,13 @@ private fun DrawScope.drawRainLayer(
     }
 }
 
-private fun DrawScope.drawRipples(storm: StormSimulation, visibility: Float) {
-    val tint = Color(0xFFE6F2FF)
+private fun DrawScope.drawRipples(
+    storm: StormSimulation,
+    tint: SceneTintPalette,
+    visibility: Float,
+) {
+    val darkCol = lerp(Color(0xFFE6F2FF), tint.secondary, 0.60f * tint.tintStrength)
+    val col = lerp(darkCol, tint.inkCore, tint.lightMode)
     for (r in storm.ripples) {
         if (!r.active) continue
         val progress = (r.age / r.maxAge).coerceIn(0f, 1f)
@@ -972,39 +1020,50 @@ private fun DrawScope.drawRipples(storm: StormSimulation, visibility: Float) {
         val w = r.maxWidth * (0.35f + 0.75f * progress)
         val h = 3.dp.toPx() * (0.6f + 0.4f * life)
         drawOval(
-            color = tint.copy(alpha = (0.42f * life * visibility).coerceIn(0f, 1f)),
+            color = col.copy(alpha = ((0.42f + 0.16f * tint.lightMode) * life * visibility).coerceIn(0f, 1f)),
             topLeft = Offset(r.x - w / 2f, r.y - h / 2f),
             size = Size(w, h),
         )
     }
 }
 
-private fun DrawScope.drawSplashes(storm: StormSimulation, visibility: Float) {
-    val tint = Color(0xFFDCEBFF)
+private fun DrawScope.drawSplashes(
+    storm: StormSimulation,
+    tint: SceneTintPalette,
+    visibility: Float,
+) {
+    val darkCol = lerp(Color(0xFFDCEBFF), tint.primary, 0.62f * tint.tintStrength)
+    val col = lerp(darkCol, tint.inkCore, tint.lightMode)
     for (p in storm.splashes) {
         if (!p.active) continue
         val life = 1f - (p.age / p.maxAge).coerceIn(0f, 1f)
         drawCircle(
-            color = tint.copy(alpha = (0.72f * life * visibility).coerceIn(0f, 1f)),
+            color = col.copy(alpha = ((0.72f + 0.14f * tint.lightMode) * life * visibility).coerceIn(0f, 1f)),
             radius = p.radius * (0.5f + 0.6f * life),
             center = Offset(p.x, p.y),
         )
     }
 }
 
-private fun DrawScope.drawEdgeBeads(storm: StormSimulation, visibility: Float) {
-    val beadBody = Color(0xFFCDE2FF)
+private fun DrawScope.drawEdgeBeads(
+    storm: StormSimulation,
+    tint: SceneTintPalette,
+    visibility: Float,
+) {
+    val darkBody = lerp(Color(0xFFCDE2FF), tint.primary, 0.55f * tint.tintStrength)
+    val beadBody = lerp(darkBody, tint.inkRim, tint.lightMode)
+    val beadHighlight = lerp(Color.White, Color.White, tint.lightMode)
     for (b in storm.edgeBeads) {
         if (!b.active) continue
         val life = 1f - (b.age / b.maxAge).coerceIn(0f, 1f)
         val r = b.radius * (0.85f + 0.25f * life)
         drawOval(
-            color = beadBody.copy(alpha = (0.52f * life * visibility).coerceIn(0f, 1f)),
+            color = beadBody.copy(alpha = ((0.52f + 0.22f * tint.lightMode) * life * visibility).coerceIn(0f, 1f)),
             topLeft = Offset(b.x - r, b.y - r * 1.35f),
             size = Size(r * 2f, r * 2.7f),
         )
         drawCircle(
-            color = Color.White.copy(alpha = (0.75f * life * visibility).coerceIn(0f, 1f)),
+            color = beadHighlight.copy(alpha = (0.75f * life * visibility).coerceIn(0f, 1f)),
             radius = r * 0.42f,
             center = Offset(b.x - r * 0.25f, b.y - r * 0.45f),
         )
@@ -1013,17 +1072,24 @@ private fun DrawScope.drawEdgeBeads(storm: StormSimulation, visibility: Float) {
 
 private fun DrawScope.drawBoltAndImpact(
     storm: StormSimulation,
-    primary: Color,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val intensity = storm.boltIntensity() * visibility
     val reveal = storm.boltRevealFraction()
     if (intensity <= 0.01f || reveal <= 0.01f) return
 
-    val glowColor = Color(0xFF7CC6FF).copy(alpha = (0.40f * intensity).coerceIn(0f, 1f))
-    val midColor = lerp(Color(0xFF7CC6FF), primary, 0.70f * tintStrength).copy(alpha = (0.52f * intensity).coerceIn(0f, 1f))
-    val coreColor = Color.White.copy(alpha = (0.96f * intensity).coerceIn(0f, 1f))
+    val darkModeGlow = lerp(Color(0xFF7CC6FF), tint.primary, 0.85f * tint.tintStrength)
+    val darkModeMid = lerp(Color(0xFF7CC6FF), tint.secondary, 0.72f * tint.tintStrength)
+    val darkModeCore = lerp(Color.White, tint.primary, 0.28f * tint.tintStrength)
+
+    val glowRgb = lerp(darkModeGlow, tint.inkGlow, tint.lightMode)
+    val midRgb = lerp(darkModeMid, tint.inkRim, tint.lightMode)
+    val coreRgb = lerp(darkModeCore, tint.inkCore, tint.lightMode)
+
+    val glowColor = glowRgb.copy(alpha = ((0.40f + 0.14f * tint.lightMode) * intensity).coerceIn(0f, 1f))
+    val midColor = midRgb.copy(alpha = ((0.52f + 0.18f * tint.lightMode) * intensity).coerceIn(0f, 1f))
+    val coreColor = coreRgb.copy(alpha = (0.98f * intensity).coerceIn(0f, 1f))
 
     for (seg in storm.bolt.segments) {
         if (seg.revealAt > reveal) continue
@@ -1046,7 +1112,7 @@ private fun DrawScope.drawBoltAndImpact(
             color = coreColor,
             start = Offset(seg.x1, seg.y1),
             end = Offset(seg.x2, seg.y2),
-            strokeWidth = (1.5.dp.toPx() * scale),
+            strokeWidth = (1.65.dp.toPx() * scale),
             cap = StrokeCap.Round,
         )
     }
@@ -1064,19 +1130,21 @@ private fun DrawScope.drawBoltAndImpact(
                 color = coreColor,
                 start = Offset(c.x1, c.y1),
                 end = Offset(c.x2, c.y2),
-                strokeWidth = 1.dp.toPx(),
+                strokeWidth = 1.15.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }
 
         val impact = Offset(storm.bolt.impactX, storm.bolt.impactY)
+        val impactMid = lerp(Color(0xFF8BD4FF), tint.primary, 0.80f * tint.tintStrength)
+        val impactRing = lerp(impactMid, tint.inkGlow, tint.lightMode)
         drawCircle(
             brush =
                 Brush.radialGradient(
                     colors =
                         listOf(
-                            Color.White.copy(alpha = (0.90f * intensity).coerceIn(0f, 1f)),
-                            Color(0xFF8BD4FF).copy(alpha = (0.48f * intensity).coerceIn(0f, 1f)),
+                            coreRgb.copy(alpha = (0.92f * intensity).coerceIn(0f, 1f)),
+                            impactRing.copy(alpha = (0.50f * intensity).coerceIn(0f, 1f)),
                             Color.Transparent,
                         ),
                     center = impact,
@@ -1088,28 +1156,39 @@ private fun DrawScope.drawBoltAndImpact(
     }
 }
 
-private fun DrawScope.drawSparks(storm: StormSimulation, visibility: Float) {
+private fun DrawScope.drawSparks(
+    storm: StormSimulation,
+    tint: SceneTintPalette,
+    visibility: Float,
+) {
+    val tailCore = lerp(Color(0xFFFFFBF0), tint.inkCore, tint.lightMode)
+    val darkTailHigh = lerp(Color(0xFFFFD166), tint.primary, 0.78f * tint.tintStrength)
+    val darkTailMid = lerp(Color(0xFFFF8C42), tint.secondary, 0.78f * tint.tintStrength)
+    val darkTailLow = lerp(Color(0xFF7CC6FF), tint.tertiary, 0.78f * tint.tintStrength)
+    val sparkTip = lerp(Color.White, tint.inkCore, tint.lightMode)
+
     for (s in storm.sparks) {
         if (!s.active) continue
         val life = (1f - (s.age / s.maxAge).coerceIn(0f, 1f))
-        val color =
+        val streakBase =
             when {
-                life > 0.74f -> Color(0xFFFFFBF0)
-                life > 0.44f -> Color(0xFFFFD166)
-                life > 0.20f -> Color(0xFFFF8C42)
-                else -> Color(0xFF7CC6FF)
-            }.copy(alpha = (life * s.heat * visibility).coerceIn(0f, 1f))
+                life > 0.74f -> tailCore
+                life > 0.44f -> lerp(darkTailHigh, tint.inkCore, tint.lightMode)
+                life > 0.20f -> lerp(darkTailMid, tint.inkGlow, tint.lightMode)
+                else -> lerp(darkTailLow, tint.secondary, tint.lightMode * 0.85f)
+            }
+        val color = streakBase.copy(alpha = (life * s.heat * (1f + 0.15f * tint.lightMode) * visibility).coerceIn(0f, 1f))
 
         drawLine(
             color = color,
             start = Offset(s.prevX, s.prevY),
             end = Offset(s.x, s.y),
-            strokeWidth = (2.3.dp.toPx() * life).coerceAtLeast(0.8.dp.toPx()),
+            strokeWidth = (2.3.dp.toPx() * life).coerceAtLeast(0.85.dp.toPx()),
             cap = StrokeCap.Round,
         )
         drawCircle(
-            color = Color.White.copy(alpha = (life * 0.78f * visibility).coerceIn(0f, 1f)),
-            radius = (1.35.dp.toPx() * life).coerceAtLeast(0.5.dp.toPx()),
+            color = sparkTip.copy(alpha = (life * 0.86f * visibility).coerceIn(0f, 1f)),
+            radius = (1.35.dp.toPx() * life).coerceAtLeast(0.55.dp.toPx()),
             center = Offset(s.x, s.y),
         )
     }

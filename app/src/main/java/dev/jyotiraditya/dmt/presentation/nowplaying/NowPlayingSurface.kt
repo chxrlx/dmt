@@ -116,6 +116,7 @@ fun NowPlayingSurface(
                 coverField = field,
                 style = state.settings.playerStyle,
                 scene = effectiveScene.scene,
+                tintWithCover = state.settings.ambientSceneTint,
             ),
         )
     var content by remember { mutableStateOf<LayoutCoordinates?>(null) }

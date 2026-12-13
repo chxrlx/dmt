@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
-import dev.jyotiraditya.dmt.util.AtmospherePalette
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -75,8 +74,10 @@ uniform float uTime;
 uniform float3 uPrimary;
 uniform float3 uSecondary;
 uniform float3 uTertiary;
+uniform float3 uField;
 uniform float uEnergy;
 uniform float uTint;
+uniform float uLightMode;
 uniform float uVisibility;
 """ + V2_AGSL_NOISE + """
 float auroraCurtain(float x, float y, float baseY, float scaleX, float speed, float heightScale, float phase, float e) {
@@ -97,23 +98,24 @@ half4 main(float2 fragCoord) {
     float aspect = res.x / res.y;
     float e = clamp(uEnergy, 0.0, 1.0);
     float tint = clamp(uTint, 0.0, 1.0);
+    float lm = clamp(uLightMode, 0.0, 1.0);
 
     float horizon = smoothstep(0.15, 0.92, uv.y);
-    float3 skyTop = float3(0.012, 0.022, 0.042);
-    float3 skyLow = mix(float3(0.022, 0.048, 0.068), uPrimary * 0.14 + float3(0.018, 0.032, 0.048), tint * 0.65);
-    float3 col = mix(skyTop, skyLow, horizon * 0.68);
+    float3 skyTop = mix(float3(0.012, 0.022, 0.042), uField * 0.22 + uTertiary * 0.06, tint);
+    float3 skyLow = mix(float3(0.022, 0.048, 0.068), uField * 0.44 + uPrimary * 0.16, tint);
+    float3 darkCol = mix(skyTop, skyLow, horizon * 0.68);
 
     float mist = gfbm3(float2(uv.x * aspect * 1.4 + uTime * 0.014, uv.y * 2.1));
-    col += mix(float3(0.05, 0.20, 0.24), uPrimary * 0.38, tint * 0.55) * smoothstep(0.45, 1.0, uv.y) * mist * 0.44;
+    darkCol += mix(float3(0.05, 0.20, 0.24), uPrimary * 0.46, tint * 0.85) * smoothstep(0.45, 1.0, uv.y) * mist * 0.44;
 
     float px = uv.x * aspect;
     float c1 = auroraCurtain(px, uv.y, 0.46, 1.25, 0.052, 1.15, 0.3, e);
     float c2 = auroraCurtain(px, uv.y, 0.37, 1.75, -0.042, 0.95, 2.4, e);
     float c3 = auroraCurtain(px, uv.y, 0.55, 1.05, 0.036, 0.78, 4.9, e);
 
-    float3 emeraldEdge = mix(float3(0.16, 0.94, 0.64), uPrimary, 0.62 * tint);
-    float3 cyanMid = mix(float3(0.14, 0.76, 0.92), uSecondary, 0.64 * tint);
-    float3 violetTip = mix(float3(0.58, 0.32, 0.92), uTertiary, 0.68 * tint);
+    float3 emeraldEdge = mix(float3(0.16, 0.94, 0.64), uPrimary, 0.92 * tint);
+    float3 cyanMid = mix(float3(0.14, 0.76, 0.92), uSecondary, 0.92 * tint);
+    float3 violetTip = mix(float3(0.58, 0.32, 0.92), uTertiary, 0.94 * tint);
 
     float alt1 = smoothstep(0.48, 0.04, uv.y);
     float3 tint1 = mix(emeraldEdge, cyanMid, smoothstep(0.15, 0.55, alt1));
@@ -123,12 +125,30 @@ half4 main(float2 fragCoord) {
     float3 tint2 = mix(cyanMid, violetTip, smoothstep(0.25, 0.90, alt2));
 
     float boost = 0.72 + 0.54 * e;
-    col += tint1 * c1 * 0.46 * boost;
-    col += tint2 * c2 * 0.34 * boost;
-    col += mix(emeraldEdge, uPrimary, 0.65 * tint) * c3 * 0.24 * boost;
+    darkCol += tint1 * c1 * 0.48 * boost;
+    darkCol += tint2 * c2 * 0.36 * boost;
+    darkCol += mix(emeraldEdge, uPrimary, 0.90 * tint) * c3 * 0.26 * boost;
 
     float vig = 1.0 - smoothstep(0.55, 1.05, length(uv - float2(0.5, 0.48)));
-    col *= (0.76 + 0.24 * vig);
+    darkCol *= (0.78 + 0.22 * vig);
+
+    // Light-mode silk curtains: cover ground sky + dramatic ink-silk base ribbons + pearl-white upper plumes.
+    float3 lightSkyTop = clamp(uField * 0.94, 0.0, 1.0);
+    float3 lightSkyLow = mix(uField, float3(0.98, 0.985, 0.99), 0.52);
+    float3 lightCol = mix(lightSkyTop, lightSkyLow, horizon * 0.72);
+    lightCol = mix(lightCol, float3(0.98, 0.985, 0.99), smoothstep(0.45, 1.0, uv.y) * mist * 0.38);
+
+    float3 inkSilk = mix(uField * 0.26, uSecondary * 0.55, 0.45);
+    float3 midSilk = mix(uField * 0.42, uPrimary * 0.55, 0.45);
+    float3 pearlPlume = float3(0.99, 0.992, 0.996);
+
+    float3 lightRibbon1 = mix(inkSilk, pearlPlume, smoothstep(0.20, 0.78, alt1));
+    float3 lightRibbon2 = mix(midSilk, pearlPlume, smoothstep(0.28, 0.85, alt2));
+    lightCol = mix(lightCol, lightRibbon1, clamp(c1 * 0.68 * boost, 0.0, 0.88));
+    lightCol = mix(lightCol, lightRibbon2, clamp(c2 * 0.56 * boost, 0.0, 0.80));
+    lightCol = mix(lightCol, inkSilk, clamp(c3 * 0.42 * boost, 0.0, 0.65));
+
+    float3 col = mix(darkCol, lightCol, lm);
     return half4(clamp(col, 0.0, 1.0) * uVisibility, uVisibility);
 }
 """
@@ -139,7 +159,9 @@ uniform float uTime;
 uniform float3 uPrimary;
 uniform float3 uSecondary;
 uniform float3 uTertiary;
+uniform float3 uField;
 uniform float uTint;
+uniform float uLightMode;
 uniform float uVisibility;
 """ + V2_AGSL_NOISE + """
 // Dense organic micro-condensation grid refracting softly on glass.
@@ -234,41 +256,59 @@ float3 nocturnalBackdrop(
     float3 primary,
     float3 secondary,
     float3 tertiary,
-    float tint
+    float3 fieldCol,
+    float tint,
+    float lm
 ) {
     float mist = gfbm4(uv * 2.1 + float2(t * 0.012, -t * 0.008));
     float horizon = smoothstep(-0.45, 0.50, uv.y);
-    float3 skyBase = mix(float3(0.032, 0.044, 0.076), primary * 0.18 + float3(0.03, 0.04, 0.07), 0.65 * tint);
-    float3 horizonBase = mix(float3(0.065, 0.088, 0.145), secondary * 0.24 + float3(0.05, 0.06, 0.10), 0.70 * tint);
-    float3 col = mix(skyBase, horizonBase, 0.45 * horizon + 0.45 * smoothstep(0.24, 0.84, mist));
+    float3 skyBase = mix(float3(0.032, 0.044, 0.076), fieldCol * 0.34 + primary * 0.14, tint);
+    float3 horizonBase = mix(float3(0.065, 0.088, 0.145), fieldCol * 0.52 + secondary * 0.20, tint);
+    float3 darkCol = mix(skyBase, horizonBase, 0.45 * horizon + 0.45 * smoothstep(0.24, 0.84, mist));
 
     float3 warmAmber = float3(0.98, 0.64, 0.28);
     float3 streetCyan = float3(0.32, 0.74, 0.98);
     float3 brakeRuby = float3(0.95, 0.30, 0.26);
 
-    float3 orb1Col = mix(warmAmber, primary, 0.78 * tint);
-    float3 orb2Col = mix(streetCyan, secondary, 0.78 * tint);
-    float3 orb3Col = mix(brakeRuby, tertiary, 0.78 * tint);
-    float3 orb4Col = mix(float3(0.88, 0.78, 0.62), 0.5 * (primary + secondary), 0.75 * tint);
+    float3 orb1Dark = mix(warmAmber, primary, 0.94 * tint);
+    float3 orb2Dark = mix(streetCyan, secondary, 0.94 * tint);
+    float3 orb3Dark = mix(brakeRuby, tertiary, 0.94 * tint);
+    float3 orb4Dark = mix(float3(0.88, 0.78, 0.62), 0.5 * (primary + secondary), 0.92 * tint);
 
     float b = blur;
-    col += orb1Col * bokehOrb(uv, float2(-0.18 + 0.02 * sin(t * 0.14), -0.24), 0.12 + b * 0.13, 0.16 + b * 0.26) * 0.44;
-    col += orb2Col * bokehOrb(uv, float2(0.20, -0.18 + 0.02 * cos(t * 0.12)), 0.11 + b * 0.12, 0.15 + b * 0.25) * 0.42;
-    col += orb3Col * bokehOrb(uv, float2(-0.12, 0.16 + 0.02 * sin(t * 0.18)), 0.12 + b * 0.13, 0.16 + b * 0.26) * 0.36;
-    col += orb4Col * bokehOrb(uv, float2(0.17 + 0.02 * cos(t * 0.15), 0.24), 0.13 + b * 0.14, 0.18 + b * 0.28) * 0.38;
-    col += orb1Col * bokehOrb(uv, float2(0.03 * sin(t * 0.11), -0.02), 0.09 + b * 0.11, 0.14 + b * 0.24) * 0.30;
-    col += orb2Col * bokehOrb(uv, float2(-0.23, 0.02 * cos(t * 0.16)), 0.08 + b * 0.10, 0.12 + b * 0.22) * 0.28;
-    col += orb3Col * bokehOrb(uv, float2(0.23, -0.02 * sin(t * 0.17)), 0.085 + b * 0.10, 0.12 + b * 0.22) * 0.30;
-    col += orb4Col * bokehOrb(uv, float2(-0.04, 0.38), 0.11 + b * 0.12, 0.16 + b * 0.26) * 0.28;
-    col += orb2Col * bokehOrb(uv, float2(-0.20, -0.40), 0.09 + b * 0.11, 0.14 + b * 0.24) * 0.26;
-    col += orb1Col * bokehOrb(uv, float2(0.19, 0.40), 0.10 + b * 0.11, 0.14 + b * 0.24) * 0.26;
-    return col;
+    float o1 = bokehOrb(uv, float2(-0.18 + 0.02 * sin(t * 0.14), -0.24), 0.12 + b * 0.13, 0.16 + b * 0.26) * 0.44;
+    float o2 = bokehOrb(uv, float2(0.20, -0.18 + 0.02 * cos(t * 0.12)), 0.11 + b * 0.12, 0.15 + b * 0.25) * 0.42;
+    float o3 = bokehOrb(uv, float2(-0.12, 0.16 + 0.02 * sin(t * 0.18)), 0.12 + b * 0.13, 0.16 + b * 0.26) * 0.36;
+    float o4 = bokehOrb(uv, float2(0.17 + 0.02 * cos(t * 0.15), 0.24), 0.13 + b * 0.14, 0.18 + b * 0.28) * 0.38;
+    float o5 = bokehOrb(uv, float2(0.03 * sin(t * 0.11), -0.02), 0.09 + b * 0.11, 0.14 + b * 0.24) * 0.30;
+    float o6 = bokehOrb(uv, float2(-0.23, 0.02 * cos(t * 0.16)), 0.08 + b * 0.10, 0.12 + b * 0.22) * 0.28;
+    float o7 = bokehOrb(uv, float2(0.23, -0.02 * sin(t * 0.17)), 0.085 + b * 0.10, 0.12 + b * 0.22) * 0.30;
+    float o8 = bokehOrb(uv, float2(-0.04, 0.38), 0.11 + b * 0.12, 0.16 + b * 0.26) * 0.28;
+    float o9 = bokehOrb(uv, float2(-0.20, -0.40), 0.09 + b * 0.11, 0.14 + b * 0.24) * 0.26;
+    float o10 = bokehOrb(uv, float2(0.19, 0.40), 0.10 + b * 0.11, 0.14 + b * 0.24) * 0.26;
+
+    darkCol += orb1Dark * (o1 + o5 + o10);
+    darkCol += orb2Dark * (o2 + o6 + o9);
+    darkCol += orb3Dark * (o3 + o7);
+    darkCol += orb4Dark * (o4 + o8);
+
+    // Light/monochrome glass: bright overcast stone field with contrasting white & ink-charcoal bokeh behind wet glass.
+    float3 lightSky = clamp(fieldCol * 0.90, 0.0, 1.0);
+    float3 lightHoriz = mix(fieldCol, float3(0.98, 0.985, 0.99), 0.56);
+    float3 lightCol = mix(lightSky, lightHoriz, 0.45 * horizon + 0.45 * smoothstep(0.24, 0.84, mist));
+    float3 pearlOrb = mix(fieldCol, float3(1.0, 1.0, 1.0), 0.88);
+    float3 inkOrb = mix(fieldCol * 0.34, secondary * 0.55, 0.40);
+    lightCol = mix(lightCol, pearlOrb, clamp((o1 + o3 + o5 + o8) * 0.85, 0.0, 0.78));
+    lightCol = mix(lightCol, inkOrb, clamp((o2 + o4 + o6 + o9) * 0.72, 0.0, 0.65));
+
+    return mix(darkCol, lightCol, lm);
 }
 
 half4 main(float2 fragCoord) {
     float2 res = max(uResolution, float2(1.0, 1.0));
     float2 aspectUv = (fragCoord - 0.5 * res) / max(res.y, 1.0);
     float tint = clamp(uTint, 0.0, 1.0);
+    float lm = clamp(uLightMode, 0.0, 1.0);
 
     float2 surf = rainSurface(aspectUv, uTime);
     float h = surf.x;
@@ -289,20 +329,26 @@ half4 main(float2 fragCoord) {
         uPrimary,
         uSecondary,
         uTertiary,
-        tint
+        uField,
+        tint,
+        lm
     );
 
-    // Subtle cool twilight condensation veil outside drops and cleared tracks.
-    float3 fogMist = mix(float3(0.07, 0.095, 0.145), uPrimary * 0.20 + float3(0.05, 0.07, 0.11), 0.55 * tint);
-    glassCol = mix(glassCol, fogMist, glassFog * 0.20);
+    // Subtle condensation veil outside drops and cleared tracks.
+    float3 darkMist = mix(float3(0.07, 0.095, 0.145), uField * 0.42 + uPrimary * 0.15, 0.80 * tint);
+    float3 lightMist = mix(uField, float3(0.97, 0.975, 0.98), 0.32);
+    float3 fogMist = mix(darkMist, lightMist, lm);
+    glassCol = mix(glassCol, fogMist, glassFog * (0.20 + 0.10 * lm));
 
-    // Crisp upper-left sky specular reflection + gentle lower caustic highlight on drop domes.
+    // Crisp upper-left sky specular reflection + lower meniscus relief + caustic highlight on drop domes.
     float3 n3 = normalize(float3(grad * 14.0, 1.0));
     float spec = pow(clamp(dot(n3, normalize(float3(-0.45, -0.70, 0.55))), 0.0, 1.0), 14.0);
     float caustic = smoothstep(0.10, 0.55, h) * clamp(grad.y * 4.5 + 0.15, 0.0, 0.45);
     float dropMask = smoothstep(0.06, 0.36, h);
-    glassCol += mix(float3(0.82, 0.90, 1.0), uPrimary * 0.4 + 0.6, 0.35 * tint) * spec * dropMask * 0.42;
-    glassCol += glassCol * caustic * 0.55;
+    float darkRim = clamp(-grad.y * 5.2, 0.0, 0.46) * dropMask;
+    glassCol = mix(glassCol, uField * 0.22, darkRim * lm * 0.72);
+    glassCol += mix(mix(float3(0.82, 0.90, 1.0), uPrimary * 0.4 + 0.6, 0.55 * tint), float3(1.0, 1.0, 1.0), lm) * spec * dropMask * (0.42 + 0.14 * lm);
+    glassCol += glassCol * caustic * (0.55 * (1.0 - 0.35 * lm));
 
     return half4(clamp(glassCol, 0.0, 1.0) * uVisibility, uVisibility);
 }
@@ -313,17 +359,18 @@ internal fun DrawScope.drawAuroraShader(
     shader: RuntimeShader,
     paint: PlatformPaint,
     sim: AuroraSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
     shader.setFloatUniform("uTime", sim.timeSec)
-    shader.setFloatUniform("uPrimary", palette.primary.red, palette.primary.green, palette.primary.blue)
-    shader.setFloatUniform("uSecondary", palette.secondary.red, palette.secondary.green, palette.secondary.blue)
-    shader.setFloatUniform("uTertiary", palette.tertiary.red, palette.tertiary.green, palette.tertiary.blue)
+    shader.setFloatUniform("uPrimary", tint.primary.red, tint.primary.green, tint.primary.blue)
+    shader.setFloatUniform("uSecondary", tint.secondary.red, tint.secondary.green, tint.secondary.blue)
+    shader.setFloatUniform("uTertiary", tint.tertiary.red, tint.tertiary.green, tint.tertiary.blue)
+    shader.setFloatUniform("uField", tint.field.red, tint.field.green, tint.field.blue)
     shader.setFloatUniform("uEnergy", sim.energySmoothed)
-    shader.setFloatUniform("uTint", tintStrength.coerceIn(0f, 1f))
+    shader.setFloatUniform("uTint", tint.tintStrength)
+    shader.setFloatUniform("uLightMode", tint.lightMode)
     shader.setFloatUniform("uVisibility", visibility)
     paint.shader = shader
     drawIntoCanvas { canvas ->
@@ -336,16 +383,17 @@ internal fun DrawScope.drawWindowRainShader(
     shader: RuntimeShader,
     paint: PlatformPaint,
     timeSec: Float,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
     shader.setFloatUniform("uTime", timeSec)
-    shader.setFloatUniform("uPrimary", palette.primary.red, palette.primary.green, palette.primary.blue)
-    shader.setFloatUniform("uSecondary", palette.secondary.red, palette.secondary.green, palette.secondary.blue)
-    shader.setFloatUniform("uTertiary", palette.tertiary.red, palette.tertiary.green, palette.tertiary.blue)
-    shader.setFloatUniform("uTint", tintStrength.coerceIn(0f, 1f))
+    shader.setFloatUniform("uPrimary", tint.primary.red, tint.primary.green, tint.primary.blue)
+    shader.setFloatUniform("uSecondary", tint.secondary.red, tint.secondary.green, tint.secondary.blue)
+    shader.setFloatUniform("uTertiary", tint.tertiary.red, tint.tertiary.green, tint.tertiary.blue)
+    shader.setFloatUniform("uField", tint.field.red, tint.field.green, tint.field.blue)
+    shader.setFloatUniform("uTint", tint.tintStrength)
+    shader.setFloatUniform("uLightMode", tint.lightMode)
     shader.setFloatUniform("uVisibility", visibility)
     paint.shader = shader
     drawIntoCanvas { canvas ->
@@ -355,27 +403,28 @@ internal fun DrawScope.drawWindowRainShader(
 
 internal fun DrawScope.drawAuroraFallback(
     sim: AuroraSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val t = sim.timeSec
     val e = sim.energySmoothed
-    val tint = (0.62f * tintStrength).coerceIn(0f, 1f)
-    val emerald = lerp(Color(0xFF28F0A4), palette.primary, tint)
-    val violet = lerp(Color(0xFF9050EB), palette.tertiary, tint)
-    val cyan = lerp(Color(0xFF24C2EB), palette.secondary, tint)
+    val blend = (0.85f * tint.tintStrength).coerceIn(0f, 1f)
+    val emerald = lerp(lerp(Color(0xFF28F0A4), tint.primary, blend), tint.inkGlow, tint.lightMode * 0.75f)
+    val violet = lerp(lerp(Color(0xFF9050EB), tint.tertiary, blend), Color.White, tint.lightMode * 0.85f)
+    val cyan = lerp(lerp(Color(0xFF24C2EB), tint.secondary, blend), tint.inkCore, tint.lightMode * 0.65f)
+    val skyTop = lerp(lerp(Color(0xFF03060C), tint.field, 0.25f * blend), tint.field, tint.lightMode)
+    val skyBot = lerp(lerp(Color(0xFF07121A), tint.primary, 0.20f * blend), lerp(tint.field, Color.White, 0.42f), tint.lightMode)
     drawRect(
         brush =
             Brush.verticalGradient(
-                0f to Color(0xFF03060C).copy(alpha = visibility),
-                1f to Color(0xFF07121A).copy(alpha = visibility),
+                0f to skyTop.copy(alpha = visibility),
+                1f to skyBot.copy(alpha = visibility),
             ),
     )
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(emerald.copy(alpha = (0.28f + 0.18f * e) * visibility), Color.Transparent),
+                colors = listOf(emerald.copy(alpha = (0.30f + 0.18f * e) * visibility), Color.Transparent),
                 center = Offset(size.width * (0.38f + 0.14f * sin(t * 0.25f)), size.height * 0.34f),
                 radius = size.maxDimension * 0.65f,
             ),
@@ -383,7 +432,7 @@ internal fun DrawScope.drawAuroraFallback(
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(violet.copy(alpha = (0.22f + 0.14f * e) * visibility), Color.Transparent),
+                colors = listOf(violet.copy(alpha = (0.24f + 0.14f * e) * visibility), Color.Transparent),
                 center = Offset(size.width * (0.64f + 0.12f * cos(t * 0.20f)), size.height * 0.22f),
                 radius = size.maxDimension * 0.58f,
             ),
@@ -391,7 +440,7 @@ internal fun DrawScope.drawAuroraFallback(
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(cyan.copy(alpha = (0.20f + 0.12f * e) * visibility), Color.Transparent),
+                colors = listOf(cyan.copy(alpha = (0.22f + 0.12f * e) * visibility), Color.Transparent),
                 center = Offset(size.width * (0.50f - 0.10f * sin(t * 0.31f)), size.height * 0.44f),
                 radius = size.maxDimension * 0.52f,
             ),
@@ -400,25 +449,25 @@ internal fun DrawScope.drawAuroraFallback(
 
 internal fun DrawScope.drawWindowRainFallback(
     timeSec: Float,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
-    val tint = (0.70f * tintStrength).coerceIn(0f, 1f)
-    drawRect(color = Color(0xFF080B12).copy(alpha = visibility))
+    val blend = (0.85f * tint.tintStrength).coerceIn(0f, 1f)
+    val bg = lerp(lerp(Color(0xFF080B12), tint.field, 0.35f * blend), tint.field, tint.lightMode)
+    drawRect(color = bg.copy(alpha = visibility))
     val orbs =
         listOf(
-            Triple(0.22f, 0.26f, lerp(Color(0xFFF2A452), palette.primary, tint)),
-            Triple(0.78f, 0.30f, lerp(Color(0xFF5CBEF5), palette.secondary, tint)),
-            Triple(0.32f, 0.70f, lerp(Color(0xFFEB5042), palette.tertiary, tint)),
-            Triple(0.74f, 0.74f, lerp(Color(0xFFF2A452), palette.primary, tint)),
+            Triple(0.22f, 0.26f, lerp(lerp(Color(0xFFF2A452), tint.primary, blend), Color.White, tint.lightMode * 0.85f)),
+            Triple(0.78f, 0.30f, lerp(lerp(Color(0xFF5CBEF5), tint.secondary, blend), tint.inkGlow, tint.lightMode * 0.72f)),
+            Triple(0.32f, 0.70f, lerp(lerp(Color(0xFFEB5042), tint.tertiary, blend), Color.White, tint.lightMode * 0.80f)),
+            Triple(0.74f, 0.74f, lerp(lerp(Color(0xFFF2A452), tint.primary, blend), tint.inkCore, tint.lightMode * 0.60f)),
         )
     orbs.forEachIndexed { idx, (xf, yf, col) ->
         val drift = 0.02f * sin(timeSec * 0.2f + idx * 1.4f)
         drawCircle(
             brush =
                 Brush.radialGradient(
-                    colors = listOf(col.copy(alpha = 0.24f * visibility), Color.Transparent),
+                    colors = listOf(col.copy(alpha = 0.26f * visibility), Color.Transparent),
                     center = Offset(size.width * (xf + drift), size.height * yf),
                     radius = size.minDimension * 0.28f,
                 ),
@@ -430,12 +479,12 @@ internal fun DrawScope.drawWindowRainFallback(
 
 internal fun DrawScope.drawAuroraSky(
     sim: AuroraSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
     val t = sim.timeSec
-    val starTint = lerp(Color(0xFFC8E4FF), palette.secondary, 0.28f * tintStrength)
+    val darkStar = lerp(Color(0xFFC8E4FF), tint.secondary, 0.75f * tint.tintStrength)
+    val starTint = lerp(darkStar, tint.inkCore, tint.lightMode)
     for (s in sim.stars) {
         val twinkle = 0.42f + 0.58f * (0.5f + 0.5f * sin(t * s.speed + s.phase))
         val alpha = (twinkle * (0.26f + 0.54f * s.magnitude) * visibility).coerceIn(0f, 0.9f)
@@ -445,38 +494,38 @@ internal fun DrawScope.drawAuroraSky(
             center = Offset(s.xFrac * size.width, s.yFrac * size.height),
         )
     }
-    drawAuroraMotes(sim, palette, tintStrength, foreground = false, visibility = visibility)
+    drawAuroraMotes(sim, tint, foreground = false, visibility = visibility)
 }
 
 internal fun DrawScope.drawAuroraForeground(
     sim: AuroraSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     visibility: Float,
 ) {
-    drawAuroraMotes(sim, palette, tintStrength, foreground = true, visibility = visibility)
+    drawAuroraMotes(sim, tint, foreground = true, visibility = visibility)
 }
 
 private fun DrawScope.drawAuroraMotes(
     sim: AuroraSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     foreground: Boolean,
     visibility: Float,
 ) {
     val t = sim.timeSec
     val e = sim.energySmoothed
-    val blend = (0.55f * tintStrength).coerceIn(0f, 1f)
+    val blend = (0.85f * tint.tintStrength).coerceIn(0f, 1f)
     for (m in sim.motes) {
         if (m.foreground != foreground) continue
         val pulse = 0.35f + 0.65f * (0.5f + 0.5f * sin(t * 1.1f + m.phase))
-        val tint =
+        val darkCol =
             when (m.tintSlot) {
-                0 -> lerp(Color(0xFF5CF6BE), palette.primary, blend)
-                1 -> lerp(Color(0xFF60D5FA), palette.secondary, blend)
-                else -> lerp(Color(0xFFB794F6), palette.tertiary, blend)
+                0 -> lerp(Color(0xFF5CF6BE), tint.primary, blend)
+                1 -> lerp(Color(0xFF60D5FA), tint.secondary, blend)
+                else -> lerp(Color(0xFFB794F6), tint.tertiary, blend)
             }
-        val baseAlpha = if (foreground) 0.22f else 0.30f
+        val lightCol = if (m.tintSlot == 1) tint.inkGlow else Color.White
+        val moteCol = lerp(darkCol, lightCol, tint.lightMode)
+        val baseAlpha = if (foreground) 0.24f else 0.32f
         val r = m.radiusScale * (if (foreground) 2.6.dp else 1.8.dp).toPx()
         val c = Offset(m.xFrac * size.width, m.yFrac * size.height)
         drawCircle(
@@ -484,7 +533,7 @@ private fun DrawScope.drawAuroraMotes(
                 Brush.radialGradient(
                     colors =
                         listOf(
-                            tint.copy(alpha = (baseAlpha * pulse * (0.8f + 0.35f * e) * visibility).coerceIn(0f, 0.7f)),
+                            moteCol.copy(alpha = (baseAlpha * pulse * (0.8f + 0.35f * e) * visibility).coerceIn(0f, 0.72f)),
                             Color.Transparent,
                         ),
                     center = c,
@@ -496,7 +545,7 @@ private fun DrawScope.drawAuroraMotes(
     }
 }
 
-private fun refractionTint(slot: Int, palette: AtmospherePalette, tintStrength: Float): Color {
+private fun refractionTint(slot: Int, tint: SceneTintPalette): Color {
     val natural =
         when (slot) {
             0 -> Color(0xFFF2AE66)
@@ -506,18 +555,18 @@ private fun refractionTint(slot: Int, palette: AtmospherePalette, tintStrength: 
         }
     val cover =
         when (slot) {
-            0 -> palette.primary
-            1 -> palette.secondary
-            2 -> palette.tertiary
-            else -> palette.primary
+            0 -> tint.primary
+            1 -> tint.secondary
+            2 -> tint.tertiary
+            else -> tint.primary
         }
-    return lerp(natural, cover, (0.78f * tintStrength).coerceIn(0f, 1f))
+    val darkRefr = lerp(natural, cover, (0.88f * tint.tintStrength).coerceIn(0f, 1f))
+    return lerp(darkRefr, if (slot % 2 == 0) Color.White else tint.inkGlow, tint.lightMode * 0.78f)
 }
 
 internal fun DrawScope.drawWindowRainGlass(
     sim: WindowRainSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     shaderActive: Boolean,
     visibility: Float,
 ) {
@@ -528,11 +577,11 @@ internal fun DrawScope.drawWindowRainGlass(
         val b = sim.beads[i]
         val c = Offset(b.xFrac * size.width, b.yFrac * size.height)
         val r = b.radiusScale * 2.2.dp.toPx()
-        val refr = refractionTint(b.refractionSlot, palette, tintStrength)
+        val refr = refractionTint(b.refractionSlot, tint)
         drawCircle(
             brush =
                 Brush.radialGradient(
-                    colors = listOf(refr.copy(alpha = 0.22f * b.alphaScale * visibility), Color.Transparent),
+                    colors = listOf(refr.copy(alpha = (0.24f + 0.10f * tint.lightMode) * b.alphaScale * visibility), Color.Transparent),
                     center = c,
                     radius = r,
                 ),
@@ -544,25 +593,25 @@ internal fun DrawScope.drawWindowRainGlass(
 
 internal fun DrawScope.drawWindowRainFront(
     sim: WindowRainSimulation,
-    palette: AtmospherePalette,
-    tintStrength: Float,
+    tint: SceneTintPalette,
     shaderActive: Boolean,
     visibility: Float,
 ) {
     // On API 33+, avoid overlaying 2D sticker drops over the physically-based optical refraction shader.
     if (shaderActive) return
+    val coreHighlight = lerp(Color.White, tint.inkRim, tint.lightMode * 0.75f)
     for (runner in sim.runners) {
         val headX = runner.xFrac * size.width
         val headY = runner.yFrac * size.height
         val r = runner.radiusScale * 2.4.dp.toPx()
-        val a = (runner.alpha * visibility).coerceIn(0f, 0.72f)
+        val a = (runner.alpha * visibility).coerceIn(0f, 0.75f)
         if (a <= 0.01f) continue
-        val refr = lerp(refractionTint(runner.refractionSlot, palette, tintStrength), Color.White, 0.28f)
+        val refr = lerp(refractionTint(runner.refractionSlot, tint), coreHighlight, 0.28f)
         drawCircle(
             brush =
                 Brush.radialGradient(
-                    0f to Color.White.copy(alpha = 0.48f * a),
-                    0.45f to refr.copy(alpha = 0.24f * a),
+                    0f to coreHighlight.copy(alpha = 0.50f * a),
+                    0.45f to refr.copy(alpha = 0.26f * a),
                     1f to Color.Transparent,
                     center = Offset(headX, headY),
                     radius = r,

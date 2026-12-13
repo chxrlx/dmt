@@ -21,7 +21,7 @@ class LyricsMotionTest {
         )
 
         assertEquals(
-            LyricsMotionStyle.CUT_IMPACT,
+            LyricsMotionStyle.PRISM_GLITCH,
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.STORM),
         )
         assertEquals(
@@ -29,7 +29,7 @@ class LyricsMotionTest {
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.NEBULA),
         )
         assertEquals(
-            LyricsMotionStyle.KINETIC_BOUNCE,
+            LyricsMotionStyle.GRAVITY_DROP,
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.EMBERS),
         )
         assertEquals(
@@ -41,15 +41,15 @@ class LyricsMotionTest {
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.SNOWFALL),
         )
         assertEquals(
-            LyricsMotionStyle.SHINKAI_GLOW,
+            LyricsMotionStyle.CINEMA_FOCUS,
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.SUNLIT),
         )
         assertEquals(
-            LyricsMotionStyle.SHINKAI_GLOW,
+            LyricsMotionStyle.ECHO_TRAIL,
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.AURORA),
         )
         assertEquals(
-            LyricsMotionStyle.WAVE_DRIFT,
+            LyricsMotionStyle.NEON_SURGE,
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.WINDOW_RAIN),
         )
         assertEquals(
@@ -177,5 +177,51 @@ class LyricsMotionTest {
                 energy = 0.6f,
             )
         assertTrue(kotlin.math.abs(wave.dyDp) <= 5f)
+    }
+
+    @Test
+    fun `wordKineticPose computes deterministic poses across all 8 new styles`() {
+        val cinemaUnsung = wordKineticPose(LyricsMotionStyle.CINEMA_FOCUS, 800L, 1000L, 2000L, 0, 0.7f)
+        val cinemaActive = wordKineticPose(LyricsMotionStyle.CINEMA_FOCUS, 1500L, 1000L, 2000L, 0, 0.7f)
+        assertTrue(cinemaUnsung.unsungAlphaMul < 0.7f)
+        assertTrue(cinemaActive.scale > 1.01f)
+
+        val prismAttack = wordKineticPose(LyricsMotionStyle.PRISM_GLITCH, 1100L, 1000L, 2000L, 0, 0.9f)
+        val prismLate = wordKineticPose(LyricsMotionStyle.PRISM_GLITCH, 1800L, 1000L, 2000L, 0, 0.9f)
+        assertTrue(prismAttack.prismSplitDp > 1f)
+        assertEquals(0f, prismLate.prismSplitDp, 0.0001f)
+
+        val neonUnsung = wordKineticPose(LyricsMotionStyle.NEON_SURGE, 900L, 1000L, 2000L, 0, 0.8f)
+        val neonActive = wordKineticPose(LyricsMotionStyle.NEON_SURGE, 1500L, 1000L, 2000L, 0, 0.8f)
+        val neonAfter = wordKineticPose(LyricsMotionStyle.NEON_SURGE, 2600L, 1000L, 2000L, 0, 0.8f)
+        assertTrue(neonUnsung.unsungAlphaMul < 0.6f)
+        assertEquals(0f, neonUnsung.neonDoubleGlow, 0.0001f)
+        assertTrue(neonActive.neonDoubleGlow > 0.5f)
+        assertTrue(neonAfter.neonDoubleGlow >= 0.35f)
+
+        val echoMid = wordKineticPose(LyricsMotionStyle.ECHO_TRAIL, 1500L, 1000L, 2000L, 1, 0.6f)
+        val echoGone = wordKineticPose(LyricsMotionStyle.ECHO_TRAIL, 3200L, 1000L, 2000L, 1, 0.6f)
+        assertTrue(echoMid.echoProgress > 0.1f)
+        assertEquals(0f, echoGone.echoProgress, 0.0001f)
+
+        val ink = wordKineticPose(LyricsMotionStyle.INK_BRUSH, 1500L, 1000L, 2000L, 0, 0.7f)
+        assertTrue(ink.slantedReveal)
+        assertTrue(ink.inkBrushAlpha > 0.5f)
+
+        val flipBefore = wordKineticPose(LyricsMotionStyle.STAGE_FLIP, 800L, 1000L, 2000L, 0, 0.6f)
+        val flipDuring = wordKineticPose(LyricsMotionStyle.STAGE_FLIP, 1500L, 1000L, 2000L, 0, 0.6f)
+        assertTrue(flipBefore.scaleY < 0.8f)
+        assertTrue(flipDuring.scaleY > 1f)
+
+        val typeActive = wordKineticPose(LyricsMotionStyle.TYPE_PULSE, 1400L, 1000L, 2000L, 0, 0.5f)
+        val typeOld = wordKineticPose(LyricsMotionStyle.TYPE_PULSE, 2600L, 1000L, 2000L, 0, 0.5f)
+        assertTrue(typeActive.hardReveal)
+        assertEquals(1f, typeActive.typeCursorAlpha, 0.0001f)
+        assertEquals(0f, typeOld.typeCursorAlpha, 0.0001f)
+
+        val gravBefore = wordKineticPose(LyricsMotionStyle.GRAVITY_DROP, 900L, 1000L, 2000L, 0, 0.8f)
+        val gravSettled = wordKineticPose(LyricsMotionStyle.GRAVITY_DROP, 1850L, 1000L, 2000L, 0, 0.8f)
+        assertTrue(gravBefore.dyDp < -4f)
+        assertTrue(kotlin.math.abs(gravSettled.dyDp) < 0.5f)
     }
 }

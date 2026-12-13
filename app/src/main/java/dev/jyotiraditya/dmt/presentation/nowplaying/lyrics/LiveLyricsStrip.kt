@@ -5,7 +5,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -487,7 +489,18 @@ private fun LivePreviewColumns(
                             (fadeIn(tween(110)) + slideInVertically(tween(130)) { it / 2 }) togetherWith
                                 (fadeOut(tween(80)) + slideOutVertically(tween(110)) { -it / 2 })
 
-                        LyricsMotionStyle.SHINKAI_GLOW ->
+                        LyricsMotionStyle.PRISM_GLITCH ->
+                            (fadeIn(tween(80)) + slideInHorizontally(tween(100)) { it / 8 }) togetherWith
+                                (fadeOut(tween(70)) + slideOutHorizontally(tween(90)) { -it / 8 })
+
+                        LyricsMotionStyle.GRAVITY_DROP ->
+                            (fadeIn(tween(160)) + slideInVertically(tween(190)) { -it / 2 }) togetherWith
+                                (fadeOut(tween(110)) + slideOutVertically(tween(140)) { it / 3 })
+
+                        LyricsMotionStyle.SHINKAI_GLOW,
+                        LyricsMotionStyle.CINEMA_FOCUS,
+                        LyricsMotionStyle.NEON_SURGE,
+                        LyricsMotionStyle.ECHO_TRAIL ->
                             fadeIn(tween(240)) togetherWith fadeOut(tween(180))
 
                         else ->

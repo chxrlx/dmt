@@ -124,7 +124,8 @@ internal fun NowPlayingScreen(
         animationSpec = tween(450),
         label = "classicSceneTint",
     )
-    val activeField = effectivePlayerField(field, style, scene)
+    val activeField = effectivePlayerField(field, style, scene, tintWithCover = state.settings.ambientSceneTint)
+    val animatedCoverField by animateFieldAsState(field)
     val targetGround = PlayerPage.entries[pager.targetPage].ground(activeField)
     val ink by animateColorAsState(targetGround.inkOn(), tween(PAGE_MS), label = "playerInk")
     val restingInk by
@@ -296,6 +297,7 @@ internal fun NowPlayingScreen(
                     visibility = sceneVisibility,
                     crossfade = sceneCrossfade,
                     tintStrength = { sceneTintStrength },
+                    coverField = animatedCoverField,
                 )
                 .atmosphereBackdrop(
                     palette = atmospherePalette,
@@ -425,6 +427,7 @@ internal fun NowPlayingScreen(
                     visibility = sceneVisibility,
                     crossfade = sceneCrossfade,
                     tintStrength = { sceneTintStrength },
+                    coverField = animatedCoverField,
                 ),
         )
     }
