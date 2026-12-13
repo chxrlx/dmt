@@ -10,6 +10,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
+import dev.jyotiraditya.dmt.data.source.local.memory.LyricsOffsetDao
+import dev.jyotiraditya.dmt.data.source.local.memory.LyricsTranslationDao
 import dev.jyotiraditya.dmt.data.source.local.memory.PlayHistoryDao
 import dev.jyotiraditya.dmt.data.source.local.memory.SleeveNoteDao
 import dev.jyotiraditya.dmt.data.source.local.memory.TrackMomentDao
@@ -42,7 +44,12 @@ object DatabaseModule {
     @Singleton
     fun userMemoryDatabase(@ApplicationContext context: Context): UserMemoryDatabase =
         Room.databaseBuilder(context, UserMemoryDatabase::class.java, "dmt_user_memory.db")
-            .addMigrations(UserMemoryDatabase.MIGRATION_1_2, UserMemoryDatabase.MIGRATION_2_3)
+            .addMigrations(
+                UserMemoryDatabase.MIGRATION_1_2,
+                UserMemoryDatabase.MIGRATION_2_3,
+                UserMemoryDatabase.MIGRATION_3_4,
+                UserMemoryDatabase.MIGRATION_4_5,
+            )
             .build()
 
     @Provides
@@ -56,4 +63,12 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun playHistoryDao(db: UserMemoryDatabase): PlayHistoryDao = db.playHistory()
+
+    @Provides
+    @Singleton
+    fun lyricsOffsetDao(db: UserMemoryDatabase): LyricsOffsetDao = db.lyricsOffsets()
+
+    @Provides
+    @Singleton
+    fun lyricsTranslationDao(db: UserMemoryDatabase): LyricsTranslationDao = db.lyricsTranslations()
 }

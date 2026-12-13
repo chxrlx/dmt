@@ -62,6 +62,7 @@ import dev.jyotiraditya.dmt.domain.model.AudioQuality
 import dev.jyotiraditya.dmt.domain.model.CoverLongPressAction
 import dev.jyotiraditya.dmt.domain.model.GuardedSkip
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
+import dev.jyotiraditya.dmt.domain.model.VisualizerStyle
 import dev.jyotiraditya.dmt.domain.model.asCredit
 import dev.jyotiraditya.dmt.ui.components.Artwork
 import dev.jyotiraditya.dmt.ui.components.Notice
@@ -75,6 +76,7 @@ import dev.jyotiraditya.dmt.ui.motion.FADE_MS
 import dev.jyotiraditya.dmt.ui.motion.SurfaceSpring
 import dev.jyotiraditya.dmt.ui.theme.Ink
 import dev.jyotiraditya.dmt.ui.theme.LocalAccent
+import dev.jyotiraditya.dmt.ui.theme.LocalCoverPalette
 import dev.jyotiraditya.dmt.ui.theme.Margin
 import dev.jyotiraditya.dmt.ui.theme.Night
 import dev.jyotiraditya.dmt.ui.theme.NightInk
@@ -116,6 +118,8 @@ internal fun PlayingPage(
     armedSkip: ArmedSkip? = null,
     onRequestSkip: ((GuardedSkip) -> Unit)? = null,
     onConfirmArmedSkip: () -> Unit = {},
+    visualizerEngine: AudioVisualizerEngine? = null,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.OFF,
 ) {
     val ink = field.inkOn()
     val dim = ink.secondary(field)
@@ -135,14 +139,32 @@ internal fun PlayingPage(
                         sheetProgress = sheetProgress,
                         onLongPress = onCoverLongPress,
                         onRequestSkip = onRequestSkip,
+                        visualizerEngine = visualizerEngine,
+                        visualizerStyle = visualizerStyle,
                     )
                 }
             } else {
                 null
             },
         title = {
-            Box(modifier = Modifier.revealStep(sheetProgress, 0.34f, 0.78f, riseDp = 20f)) {
+            Column(modifier = Modifier.revealStep(sheetProgress, 0.34f, 0.78f, riseDp = 20f)) {
                 TrackTitle(state, ink, dim, onOpenArtist)
+                if (
+                    visualizerEngine != null &&
+                        (visualizerStyle == VisualizerStyle.VU_BARS || visualizerStyle == VisualizerStyle.TAPE_SCOPE)
+                ) {
+                    val palette = atmospherePalette ?: rememberAtmospherePalette(state.cover, fallback = field)
+                    val vizAccent =
+                        if (LocalCoverPalette.current.active) LocalCoverPalette.current.highlight else LocalAccent.current.highlight
+                    HiFiVisualizerStrip(
+                        style = visualizerStyle,
+                        engine = visualizerEngine,
+                        accent = vizAccent,
+                        secondary = palette.secondary,
+                        ink = ink,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         },
         seek = {
@@ -225,6 +247,8 @@ internal fun PlayerCover(
     sheetProgress: () -> Float = { 1f },
     onLongPress: () -> Unit = {},
     onRequestSkip: ((GuardedSkip) -> Unit)? = null,
+    visualizerEngine: AudioVisualizerEngine? = null,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.OFF,
 ) {
     val view = LocalView.current
     val density = LocalDensity.current
@@ -371,6 +395,19 @@ internal fun PlayerCover(
 
     Box(contentAlignment = Alignment.Center, modifier = modifier) {
         val hideFrame = hidden && (style == PlayerStyle.CLASSIC || style == PlayerStyle.VINYL)
+        if (visualizerStyle == VisualizerStyle.BASS_HALO && visualizerEngine != null) {
+            val haloAccent =
+                if (LocalCoverPalette.current.active) LocalCoverPalette.current.highlight else LocalAccent.current.highlight
+            BassHaloBackdrop(
+                engine = visualizerEngine,
+                accent = haloAccent,
+                secondary = palette.secondary,
+                visibility = { transitionSegment(sheetProgress(), 0.30f, 0.90f) * (if (hideFrame) 0f else 1f) },
+                modifier =
+                    Modifier.sizeIn(maxWidth = PlayerDimens.MaxCover + 44.dp, maxHeight = PlayerDimens.MaxCover + 44.dp)
+                        .aspectRatio(1f),
+            )
+        }
         val frameModifier =
             Modifier.sizeIn(maxWidth = PlayerDimens.MaxCover, maxHeight = PlayerDimens.MaxCover)
                 .aspectRatio(1f)

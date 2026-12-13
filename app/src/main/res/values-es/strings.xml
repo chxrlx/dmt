@@ -325,6 +325,8 @@
     <string name="settings_haptics_hint">Respuesta táctil nítida en controles y gestos</string>
     <string name="settings_cover_swipe">Deslizar portada para cambiar</string>
     <string name="settings_cover_swipe_hint">Desliza la portada a los lados para pista anterior o siguiente</string>
+    <string name="settings_mini_swipe">Deslizar mini-reproductor para cambiar</string>
+    <string name="settings_mini_swipe_hint">Desliza a los lados en la barra minimizada para pista anterior o siguiente</string>
     <string name="settings_cover_double_tap">Doble toque para saltar ±10 s</string>
     <string name="settings_cover_double_tap_hint">Toca dos veces a la izquierda o derecha de la portada para saltar 10 segundos</string>
     <string name="settings_cover_long_press">Mantener presionada la portada</string>
@@ -353,6 +355,19 @@
     <string name="lyrics_focus_exit">Dúo</string>
     <string name="lyrics_preview_interlude">• • •</string>
     <string name="settings_ambient_scene">Escena ambiental</string>
+    <string name="ambient_scene_tint">Teñir escenas con el color de la portada</string>
+    <string name="ambient_scene_tint_hint">Armoniza la luz, niebla, bokeh y partículas con la paleta del álbum actual</string>
+    <string name="settings_visualizer">Visualizador Hi-Fi</string>
+    <string name="visualizer_auto">Automático según disposición</string>
+    <string name="visualizer_auto_hint">Barras VU en Modular, osciloscopio en Morphing y halo de graves en Doble plano y Clásico</string>
+    <string name="visualizer_vu_bars">Barras de estudio (VU)</string>
+    <string name="visualizer_vu_bars_hint">Analizador espectral Hi-Fi de 24 bandas con picos y caída por gravedad</string>
+    <string name="visualizer_tape_scope">Osciloscopio de cinta</string>
+    <string name="visualizer_tape_scope_hint">Trazo continuo y luminoso de la onda acústica en tiempo real</string>
+    <string name="visualizer_bass_halo">Halo respiratorio de graves</string>
+    <string name="visualizer_bass_halo_hint">Aro orgánico detrás de la portada que respira al ritmo de los subgraves</string>
+    <string name="visualizer_off">Desactivado</string>
+    <string name="visualizer_off_hint">Sin visualizador de audio en el reproductor</string>
     <string name="settings_lyrics_motion">Animación de letras</string>
     <string name="lyrics_motion_kinetic_bounce">Impulso Opening</string>
     <string name="lyrics_motion_kinetic_bounce_hint">Cada palabra cantada se eleva con resorte elástico y brillo que reacciona a la energía de la canción.</string>
@@ -368,6 +383,8 @@
     <string name="lyrics_motion_classic_hint">Barrido horizontal limpio original sin efectos adicionales.</string>
     <string name="settings_waveform_seekbar">Barra con forma de onda</string>
     <string name="settings_waveform_seekbar_hint">Muestra la silueta acústica real en canciones locales</string>
+    <string name="settings_mini_live_lyrics">Letras en vivo en el mini-reproductor</string>
+    <string name="settings_mini_live_lyrics_hint">Muestra el verso sincronizado actual debajo del título mientras navegas</string>
     <string name="settings_language">Idioma</string>
     <string name="language_system">Predeterminado del sistema</string>
     <string name="language_system_hint">Sigue el idioma de tu dispositivo</string>
@@ -419,10 +436,16 @@
     <!-- Escena ambiental -->
     <string name="ambient_scene_none">Ninguna</string>
     <string name="ambient_scene_none_hint">Sin clima ni efectos cósmicos en el reproductor</string>
+    <string name="ambient_scene_auto">Camaleón (Automático)</string>
+    <string name="ambient_scene_auto_hint">Elige escena e intensidad según la portada, energía de la pista y hora del día</string>
     <string name="ambient_scene_storm">Tormenta eléctrica</string>
     <string name="ambient_scene_storm_hint">Lluvia con salpicaduras en la interfaz, relámpagos y chispas</string>
     <string name="ambient_scene_nebula">Nebulosa cósmica</string>
     <string name="ambient_scene_nebula_hint">Nubes de gas teñidas por la portada con estrellas brillantes</string>
+    <string name="ambient_scene_aurora">Aurora boreal</string>
+    <string name="ambient_scene_aurora_hint">Cortinas de luz boreal que ondulan con tu música y la paleta de la portada</string>
+    <string name="ambient_scene_window_rain">Lluvia en cristal nocturno</string>
+    <string name="ambient_scene_window_rain_hint">Bokeh nocturno urbano refractado en gotas de agua y estelas sobre el cristal</string>
     <string name="ambient_scene_rainy_chill">Lluvia chill</string>
     <string name="ambient_scene_rainy_chill_hint">Llovizna nocturna suave con luces bokeh y gotas en el cristal</string>
     <string name="ambient_scene_sunlit">Hora dorada</string>
@@ -710,4 +733,52 @@
         <item quantity="one">%1$d reproducción · %2$d%% completado</item>
         <item quantity="other">%1$d reproducciones · %2$d%% completado</item>
     </plurals>
+
+    <!-- Modo escenario -->
+    <string name="stage_mode_title">Modo escenario</string>
+    <string name="stage_mode_open">Abrir modo escenario</string>
+    <string name="stage_mode_exit">Salir del modo escenario</string>
+    <string name="stage_mode_clock">Reloj</string>
+    <string name="stage_mode_keep_screen">Pantalla encendida</string>
+    <string name="stage_mode_controls_hint">Toca la pantalla para controles</string>
+
+    <!-- Sincronización fina de letras -->
+    <string name="lyrics_sync_chip">±ms</string>
+    <string name="lyrics_sync_title">Sincronización</string>
+    <string name="lyrics_sync_hint">− adelantar · + retrasar</string>
+    <string name="lyrics_sync_reset">Restablecer</string>
+    <string name="lyrics_sync_adjust">Ajustar sincronización</string>
+
+    <!-- Bucle por estrofa y modo práctica -->
+    <string name="lyrics_practice_title">Modo práctica</string>
+    <string name="lyrics_practice_extend_hint">Toca otro verso para extender estrofa</string>
+    <string name="lyrics_practice_restart">Ir al inicio</string>
+    <string name="lyrics_practice_clear">Limpiar</string>
+    <string name="lyrics_practice_speed">Velocidad</string>
+    <plurals name="lyrics_practice_verses">
+        <item quantity="one">%1$d verso</item>
+        <item quantity="other">%1$d versos</item>
+    </plurals>
+
+    <!-- Letras bilingües y traducciones -->
+    <string name="settings_lyrics_reading_mode">Modo de lectura de letras</string>
+    <string name="lyrics_reading_title">Modo de lectura</string>
+    <string name="lyrics_reading_hint">Elige cómo mostrar idioma original, traducción y romanización</string>
+    <string name="lyrics_reading_original">Original</string>
+    <string name="lyrics_reading_original_hint">Solo la letra en el idioma original</string>
+    <string name="lyrics_reading_bilingual">Bilingüe</string>
+    <string name="lyrics_reading_bilingual_hint">Verso original con traducción estilizada debajo</string>
+    <string name="lyrics_reading_translation_only">Solo traducción</string>
+    <string name="lyrics_reading_translation_only_hint">Muestra la traducción como letra principal cuando esté disponible</string>
+    <string name="lyrics_reading_romanized_translation">Romanización + traducción</string>
+    <string name="lyrics_reading_romanized_translation_hint">Guía de pronunciación con traducción estilizada debajo</string>
+    <string name="lyrics_translation_section">Archivo de traducción</string>
+    <string name="lyrics_translation_link">Vincular .lrc de traducción local</string>
+    <string name="lyrics_translation_link_hint">Combina un archivo .lrc secundario con la letra de esta canción</string>
+    <string name="lyrics_translation_linked">Vinculado: %1$s</string>
+    <string name="lyrics_translation_change">Cambiar</string>
+    <string name="lyrics_translation_unlink">Quitar</string>
+    <string name="lyrics_translation_linked_notice">Traducción vinculada: %1$s</string>
+    <string name="lyrics_translation_unlinked_notice">Traducción vinculada eliminada</string>
+    <string name="lyrics_translation_invalid_notice">No se pudieron leer letras en ese archivo</string>
 </resources>

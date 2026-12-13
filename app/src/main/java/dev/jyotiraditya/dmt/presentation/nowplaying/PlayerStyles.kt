@@ -94,6 +94,8 @@ private val EditorialHairline = Color(0x2618181B)
 
 internal val StormNight = Color(0xFF0A0D14)
 internal val NebulaVoid = Color(0xFF07080F)
+internal val AuroraNight = Color(0xFF060E14)
+internal val WindowGlassNight = Color(0xFF090C13)
 internal val RainyNight = Color(0xFF0C1018)
 internal val SunlitDusk = Color(0xFF18110B)
 internal val EmberCharcoal = Color(0xFF100A08)
@@ -108,10 +110,13 @@ internal fun effectivePlayerField(
     when (scene) {
         AmbientScene.STORM -> StormNight
         AmbientScene.NEBULA -> NebulaVoid
+        AmbientScene.AURORA -> AuroraNight
+        AmbientScene.WINDOW_RAIN -> WindowGlassNight
         AmbientScene.RAINY_CHILL -> RainyNight
         AmbientScene.SUNLIT -> SunlitDusk
         AmbientScene.EMBERS -> EmberCharcoal
         AmbientScene.SNOWFALL -> WinterNight
+        AmbientScene.AUTO -> Night
         AmbientScene.NONE -> if (style == PlayerStyle.ATMOSPHERE) Night else coverField
     }
 
@@ -128,6 +133,19 @@ internal fun transitionSegment(progress: Float, start: Float, end: Float): Float
  */
 internal fun vinylPullFraction(sheetProgress: Float, playPull: Float): Float =
     (transitionSegment(sheetProgress, VINYL_REVEAL_START, 1f) * playPull).coerceIn(0f, 1f)
+
+internal const val MINI_VINYL_PEEK_RATIO = 0.56f
+
+/** Pull fraction bridging the peeking mini-vinyl into the full turntable during sheet flight. */
+internal fun miniToFullVinylPull(
+    sheetProgress: Float,
+    playPull: Float,
+    miniPeekRatio: Float = MINI_VINYL_PEEK_RATIO,
+): Float {
+    val t = transitionSegment(sheetProgress, 0.08f, 0.92f)
+    val factor = miniPeekRatio + (1f - miniPeekRatio) * t
+    return (factor * playPull).coerceIn(0f, 1f)
+}
 
 /** Shared rotational and slide-out state for the turntable disc across mini/full transitions. */
 @Stable

@@ -68,6 +68,7 @@ import dev.jyotiraditya.dmt.domain.model.GuardedSkip
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.domain.model.SKIP_GUARD_WINDOW_MS
 import dev.jyotiraditya.dmt.domain.model.SkipGuardDecision
+import dev.jyotiraditya.dmt.domain.model.VisualizerStyle
 import dev.jyotiraditya.dmt.domain.model.asCredit
 import dev.jyotiraditya.dmt.domain.model.evaluateSkipGuard
 import dev.jyotiraditya.dmt.presentation.nowplaying.details.DetailsPage
@@ -146,9 +147,29 @@ internal fun MorphingPlayerScreen(
     onCoverPlaced: (LayoutCoordinates) -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: () -> Unit,
+    stageModeActive: Boolean = false,
+    onOpenStageMode: () -> Unit = {},
 ) {
     val style = state.settings.playerStyle
-    val scene = state.settings.ambientScene
+    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
+    val chameleon =
+        rememberEffectiveAmbientScene(
+            configured = state.settings.ambientScene,
+            palette = atmospherePalette,
+            waveform = state.waveform,
+        )
+    val scene = chameleon.scene
+    val sceneCrossfade = rememberAmbientSceneCrossfade(scene)
+    val sceneIntensity by animateFloatAsState(
+        targetValue = chameleon.intensity,
+        animationSpec = tween(600),
+        label = "morphSceneIntensity",
+    )
+    val sceneTintStrength by animateFloatAsState(
+        targetValue = if (state.settings.ambientSceneTint) 1f else 0f,
+        animationSpec = tween(450),
+        label = "morphSceneTint",
+    )
     val activeField = effectivePlayerField(field, style, scene)
     val hasAmbientVisuals = scene != AmbientScene.NONE || style == PlayerStyle.ATMOSPHERE
     val targetGround =
@@ -176,15 +197,47 @@ internal fun MorphingPlayerScreen(
 
     val wide = windowShape().wide
     val steps = rememberSeekSteps()
-    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
     val playing = rememberIsPlaying(player)
     val view = LocalView.current
     val colliders = remember { SceneColliders() }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    val sceneActive by remember(scene, stage) {
-        derivedStateOf { morphingSceneActive(scene, sheetProgress(), stage) }
+    val sceneActive by remember(scene, stage, sceneCrossfade.previous, stageModeActive) {
+        derivedStateOf {
+            !stageModeActive &&
+                (morphingSceneActive(scene, sheetProgress(), stage) ||
+                    (sceneCrossfade.previous != null && morphingSceneActive(checkNotNull(sceneCrossfade.previous), sheetProgress(), stage)))
+        }
     }
     LaunchedEffect(scene) { if (scene == AmbientScene.NONE) colliders.reset() }
+    val auroraEnergy =
+        rememberSceneEnergyProvider(
+            player = player,
+            waveform = state.waveform,
+            durationMs = state.durationMs,
+            active =
+                sceneActive &&
+                    playing &&
+                    (scene == AmbientScene.AURORA || sceneCrossfade.previous == AmbientScene.AURORA),
+        )
+    val resolvedVisualizer =
+        resolveVisualizerStyle(state.settings.visualizerStyle, state.settings.playerLayout)
+    val visualizerActive by remember(resolvedVisualizer, stage, stageModeActive) {
+        derivedStateOf {
+            !stageModeActive &&
+                resolvedVisualizer != VisualizerStyle.OFF &&
+                sheetProgress() > 0.05f &&
+                (wide || stage == PlayerStage.COVER)
+        }
+    }
+    val visualizerEngine =
+        rememberAudioVisualizerEngine(
+            style = resolvedVisualizer,
+            player = player,
+            waveform = state.waveform,
+            durationMs = state.durationMs,
+            playing = playing,
+            active = visualizerActive,
+        )
     val sceneController =
         rememberAmbientSceneController(
             scene = scene,
@@ -193,10 +246,12 @@ internal fun MorphingPlayerScreen(
             colliders = colliders,
             viewportSize = { viewportSize },
             onBoltStrike = { DmtHaptics.tick(view, state.settings.hapticsEnabled) },
+            secondaryScene = sceneCrossfade.previous,
+            energy = auroraEnergy,
         )
     val backVisibility = {
         val factor = if (stage == PlayerStage.COVER || stage == PlayerStage.LYRICS) 1f else 0f
-        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f)
+        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f) * sceneIntensity
     }
     val frontVisibility = {
         val factor =
@@ -205,7 +260,7 @@ internal fun MorphingPlayerScreen(
                 PlayerStage.LYRICS -> 0.35f
                 PlayerStage.QUEUE, PlayerStage.DETAILS -> 0f
             }
-        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f)
+        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f) * sceneIntensity
     }
     val recordCoverPlaced: (LayoutCoordinates) -> Unit = { coords ->
         onCoverPlaced(coords)
@@ -308,6 +363,8 @@ internal fun MorphingPlayerScreen(
                     controller = sceneController,
                     palette = atmospherePalette,
                     visibility = backVisibility,
+                    crossfade = sceneCrossfade,
+                    tintStrength = { sceneTintStrength },
                 )
                 .atmosphereBackdrop(
                     palette = atmospherePalette,
@@ -358,10 +415,22 @@ internal fun MorphingPlayerScreen(
                                 atmospherePalette = atmospherePalette,
                                 onLongPress = onCoverLongPress,
                                 onRequestSkip = requestSkip,
+                                visualizerEngine = visualizerEngine,
+                                visualizerStyle = resolvedVisualizer,
                             )
                         }
-                        Box(modifier = Modifier.padding(horizontal = Margin, vertical = 14.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = Margin, vertical = 14.dp)) {
                             TrackTitle(state = state, ink = ink, dim = dim, onOpenArtist = onOpenArtist)
+                            if (resolvedVisualizer == VisualizerStyle.VU_BARS || resolvedVisualizer == VisualizerStyle.TAPE_SCOPE) {
+                                HiFiVisualizerStrip(
+                                    style = resolvedVisualizer,
+                                    engine = visualizerEngine,
+                                    accent = atmospherePalette.primary,
+                                    secondary = atmospherePalette.secondary,
+                                    ink = ink,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
                         }
                     }
                     Column(modifier = Modifier.weight(0.54f).fillMaxHeight()) {
@@ -376,6 +445,7 @@ internal fun MorphingPlayerScreen(
                             onToggleDetails = {
                                 onStageChange(togglePlayerStage(stage, PlayerStage.DETAILS))
                             },
+                            onOpenStageMode = onOpenStageMode,
                             modifier = headerChoreography.padding(top = 4.dp),
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -429,6 +499,7 @@ internal fun MorphingPlayerScreen(
                         onToggleDetails = {
                             onStageChange(togglePlayerStage(stage, PlayerStage.DETAILS))
                         },
+                        onOpenStageMode = onOpenStageMode,
                         modifier = headerChoreography.padding(top = 4.dp),
                     )
                     AnimatedVisibility(
@@ -491,6 +562,8 @@ internal fun MorphingPlayerScreen(
                                             atmospherePalette = atmospherePalette,
                                             onLongPress = onCoverLongPress,
                                             onRequestSkip = requestSkip,
+                                            visualizerEngine = visualizerEngine,
+                                            visualizerStyle = resolvedVisualizer,
                                         )
                                     }
                                     Box(
@@ -504,6 +577,21 @@ internal fun MorphingPlayerScreen(
                                             dim = dim,
                                             onOpenArtist = onOpenArtist,
                                         )
+                                    }
+                                    if (resolvedVisualizer == VisualizerStyle.VU_BARS || resolvedVisualizer == VisualizerStyle.TAPE_SCOPE) {
+                                        Box(
+                                            modifier =
+                                                Modifier.revealStep(sheetProgress, 0.37f, 0.80f, riseDp = 22f)
+                                                    .padding(bottom = 8.dp),
+                                        ) {
+                                            HiFiVisualizerStrip(
+                                                style = resolvedVisualizer,
+                                                engine = visualizerEngine,
+                                                accent = atmospherePalette.primary,
+                                                secondary = atmospherePalette.secondary,
+                                                ink = ink,
+                                            )
+                                        }
                                     }
                                     Box(
                                         modifier =
@@ -566,6 +654,8 @@ internal fun MorphingPlayerScreen(
                     controller = sceneController,
                     palette = atmospherePalette,
                     visibility = frontVisibility,
+                    crossfade = sceneCrossfade,
+                    tintStrength = { sceneTintStrength },
                 ),
         )
     }
@@ -581,6 +671,7 @@ private fun MorphingTopBar(
     field: Color,
     onCollapse: () -> Unit,
     onToggleDetails: () -> Unit,
+    onOpenStageMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -623,6 +714,17 @@ private fun MorphingTopBar(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        IconTap(
+            icon = DmtIcons.Stage,
+            description = stringResource(R.string.stage_mode_open),
+            ink = ink,
+            size = 42.dp,
+            iconSize = 20.dp,
+            onClick = {
+                DmtHaptics.tick(view, haptics)
+                onOpenStageMode()
+            },
+        )
         IconTap(
             icon = DmtIcons.Info,
             description = stringResource(R.string.player_tab_details),

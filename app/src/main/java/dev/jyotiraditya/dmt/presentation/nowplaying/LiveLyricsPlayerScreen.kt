@@ -65,6 +65,7 @@ import dev.jyotiraditya.dmt.domain.model.GuardedSkip
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.domain.model.SKIP_GUARD_WINDOW_MS
 import dev.jyotiraditya.dmt.domain.model.SkipGuardDecision
+import dev.jyotiraditya.dmt.domain.model.VisualizerStyle
 import dev.jyotiraditya.dmt.domain.model.asCredit
 import dev.jyotiraditya.dmt.domain.model.evaluateSkipGuard
 import dev.jyotiraditya.dmt.presentation.nowplaying.details.DetailsPage
@@ -156,9 +157,29 @@ internal fun LiveLyricsPlayerScreen(
     onCoverPlaced: (LayoutCoordinates) -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: () -> Unit,
+    stageModeActive: Boolean = false,
+    onOpenStageMode: () -> Unit = {},
 ) {
     val style = state.settings.playerStyle
-    val scene = state.settings.ambientScene
+    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
+    val chameleon =
+        rememberEffectiveAmbientScene(
+            configured = state.settings.ambientScene,
+            palette = atmospherePalette,
+            waveform = state.waveform,
+        )
+    val scene = chameleon.scene
+    val sceneCrossfade = rememberAmbientSceneCrossfade(scene)
+    val sceneIntensity by animateFloatAsState(
+        targetValue = chameleon.intensity,
+        animationSpec = tween(600),
+        label = "liveSceneIntensity",
+    )
+    val sceneTintStrength by animateFloatAsState(
+        targetValue = if (state.settings.ambientSceneTint) 1f else 0f,
+        animationSpec = tween(450),
+        label = "liveSceneTint",
+    )
     val activeField = effectivePlayerField(field, style, scene)
     val hasAmbientVisuals = scene != AmbientScene.NONE || style == PlayerStyle.ATMOSPHERE
     val targetGround =
@@ -186,15 +207,47 @@ internal fun LiveLyricsPlayerScreen(
 
     val wide = windowShape().wide
     val steps = rememberSeekSteps()
-    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
     val playing = rememberIsPlaying(player)
     val view = LocalView.current
     val colliders = remember { SceneColliders() }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    val sceneActive by remember(scene, level) {
-        derivedStateOf { liveLyricsSceneActive(scene, sheetProgress(), level) }
+    val sceneActive by remember(scene, level, sceneCrossfade.previous, stageModeActive) {
+        derivedStateOf {
+            !stageModeActive &&
+                (liveLyricsSceneActive(scene, sheetProgress(), level) ||
+                    (sceneCrossfade.previous != null && liveLyricsSceneActive(checkNotNull(sceneCrossfade.previous), sheetProgress(), level)))
+        }
     }
     LaunchedEffect(scene) { if (scene == AmbientScene.NONE) colliders.reset() }
+    val auroraEnergy =
+        rememberSceneEnergyProvider(
+            player = player,
+            waveform = state.waveform,
+            durationMs = state.durationMs,
+            active =
+                sceneActive &&
+                    playing &&
+                    (scene == AmbientScene.AURORA || sceneCrossfade.previous == AmbientScene.AURORA),
+        )
+    val resolvedVisualizer =
+        resolveVisualizerStyle(state.settings.visualizerStyle, state.settings.playerLayout)
+    val visualizerActive by remember(resolvedVisualizer, level, stageModeActive) {
+        derivedStateOf {
+            !stageModeActive &&
+                resolvedVisualizer != VisualizerStyle.OFF &&
+                sheetProgress() > 0.05f &&
+                (wide || level == LiveLyricsLevel.PREVIEW)
+        }
+    }
+    val visualizerEngine =
+        rememberAudioVisualizerEngine(
+            style = resolvedVisualizer,
+            player = player,
+            waveform = state.waveform,
+            durationMs = state.durationMs,
+            playing = playing,
+            active = visualizerActive,
+        )
     val sceneController =
         rememberAmbientSceneController(
             scene = scene,
@@ -203,6 +256,8 @@ internal fun LiveLyricsPlayerScreen(
             colliders = colliders,
             viewportSize = { viewportSize },
             onBoltStrike = { DmtHaptics.tick(view, state.settings.hapticsEnabled) },
+            secondaryScene = sceneCrossfade.previous,
+            energy = auroraEnergy,
         )
     val backVisibility = {
         val factor =
@@ -210,7 +265,7 @@ internal fun LiveLyricsPlayerScreen(
                 LiveLyricsLevel.PREVIEW, LiveLyricsLevel.DUO, LiveLyricsLevel.FOCUS -> 1f
                 LiveLyricsLevel.QUEUE, LiveLyricsLevel.DETAILS -> 0f
             }
-        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f)
+        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f) * sceneIntensity
     }
     val frontVisibility = {
         val factor =
@@ -220,7 +275,7 @@ internal fun LiveLyricsPlayerScreen(
                 LiveLyricsLevel.FOCUS -> 0.48f
                 LiveLyricsLevel.QUEUE, LiveLyricsLevel.DETAILS -> 0f
             }
-        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f)
+        factor * transitionSegment(sheetProgress(), 0.25f, 0.90f) * sceneIntensity
     }
     val recordCoverPlaced: (LayoutCoordinates) -> Unit = { coords ->
         onCoverPlaced(coords)
@@ -323,6 +378,8 @@ internal fun LiveLyricsPlayerScreen(
                     controller = sceneController,
                     palette = atmospherePalette,
                     visibility = backVisibility,
+                    crossfade = sceneCrossfade,
+                    tintStrength = { sceneTintStrength },
                 )
                 .atmosphereBackdrop(
                     palette = atmospherePalette,
@@ -375,10 +432,22 @@ internal fun LiveLyricsPlayerScreen(
                                 atmospherePalette = atmospherePalette,
                                 onLongPress = onCoverLongPress,
                                 onRequestSkip = requestSkip,
+                                visualizerEngine = visualizerEngine,
+                                visualizerStyle = resolvedVisualizer,
                             )
                         }
-                        Box(modifier = Modifier.padding(horizontal = Margin, vertical = 14.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = Margin, vertical = 14.dp)) {
                             TrackTitle(state = state, ink = ink, dim = dim, onOpenArtist = onOpenArtist)
+                            if (resolvedVisualizer == VisualizerStyle.VU_BARS || resolvedVisualizer == VisualizerStyle.TAPE_SCOPE) {
+                                HiFiVisualizerStrip(
+                                    style = resolvedVisualizer,
+                                    engine = visualizerEngine,
+                                    accent = atmospherePalette.primary,
+                                    secondary = atmospherePalette.secondary,
+                                    ink = ink,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
                         }
                     }
                     Column(modifier = Modifier.weight(0.54f).fillMaxHeight()) {
@@ -394,6 +463,7 @@ internal fun LiveLyricsPlayerScreen(
                             onToggleDetails = {
                                 onLevelChange(toggleLiveLyricsLevel(level, LiveLyricsLevel.DETAILS))
                             },
+                            onOpenStageMode = onOpenStageMode,
                             modifier = headerChoreography.padding(top = 4.dp),
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -450,6 +520,7 @@ internal fun LiveLyricsPlayerScreen(
                         onToggleDetails = {
                             onLevelChange(toggleLiveLyricsLevel(level, LiveLyricsLevel.DETAILS))
                         },
+                        onOpenStageMode = onOpenStageMode,
                         modifier = headerChoreography.padding(top = 4.dp),
                     )
                     AnimatedVisibility(
@@ -517,6 +588,8 @@ internal fun LiveLyricsPlayerScreen(
                                             atmospherePalette = atmospherePalette,
                                             onLongPress = onCoverLongPress,
                                             onRequestSkip = requestSkip,
+                                            visualizerEngine = visualizerEngine,
+                                            visualizerStyle = resolvedVisualizer,
                                         )
                                     }
                                     Box(
@@ -530,6 +603,21 @@ internal fun LiveLyricsPlayerScreen(
                                             dim = dim,
                                             onOpenArtist = onOpenArtist,
                                         )
+                                    }
+                                    if (resolvedVisualizer == VisualizerStyle.VU_BARS || resolvedVisualizer == VisualizerStyle.TAPE_SCOPE) {
+                                        Box(
+                                            modifier =
+                                                Modifier.revealStep(sheetProgress, 0.37f, 0.80f, riseDp = 22f)
+                                                    .padding(bottom = 8.dp),
+                                        ) {
+                                            HiFiVisualizerStrip(
+                                                style = resolvedVisualizer,
+                                                engine = visualizerEngine,
+                                                accent = atmospherePalette.primary,
+                                                secondary = atmospherePalette.secondary,
+                                                ink = ink,
+                                            )
+                                        }
                                     }
                                     Box(
                                         modifier =
@@ -592,6 +680,8 @@ internal fun LiveLyricsPlayerScreen(
                     controller = sceneController,
                     palette = atmospherePalette,
                     visibility = frontVisibility,
+                    crossfade = sceneCrossfade,
+                    tintStrength = { sceneTintStrength },
                 ),
         )
     }
@@ -608,6 +698,7 @@ private fun LiveLyricsTopBar(
     onCollapse: () -> Unit,
     onToggleFocus: () -> Unit,
     onToggleDetails: () -> Unit,
+    onOpenStageMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -655,6 +746,18 @@ private fun LiveLyricsTopBar(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                IconTap(
+                    icon = DmtIcons.Stage,
+                    description = stringResource(R.string.stage_mode_open),
+                    ink = ink,
+                    size = 42.dp,
+                    iconSize = 20.dp,
+                    onClick = {
+                        DmtHaptics.tick(view, haptics)
+                        onOpenStageMode()
+                    },
+                    modifier = Modifier.padding(end = 6.dp),
+                )
                 Text(
                     text = stringResource(R.string.lyrics_focus_exit),
                     style = MaterialTheme.typography.labelMedium,
@@ -719,6 +822,17 @@ private fun LiveLyricsTopBar(
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
+                IconTap(
+                    icon = DmtIcons.Stage,
+                    description = stringResource(R.string.stage_mode_open),
+                    ink = ink,
+                    size = 42.dp,
+                    iconSize = 20.dp,
+                    onClick = {
+                        DmtHaptics.tick(view, haptics)
+                        onOpenStageMode()
+                    },
+                )
                 IconTap(
                     icon = DmtIcons.Info,
                     description = stringResource(R.string.player_tab_details),

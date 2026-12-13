@@ -2,6 +2,7 @@ package dev.jyotiraditya.dmt.presentation.nowplaying
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import dev.jyotiraditya.dmt.domain.model.GuardedSkip
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.domain.model.SKIP_GUARD_WINDOW_MS
 import dev.jyotiraditya.dmt.domain.model.SkipGuardDecision
+import dev.jyotiraditya.dmt.domain.model.VisualizerStyle
 import dev.jyotiraditya.dmt.domain.model.evaluateSkipGuard
 import dev.jyotiraditya.dmt.presentation.nowplaying.details.DetailsPage
 import dev.jyotiraditya.dmt.presentation.nowplaying.lyrics.LyricsPage
@@ -98,10 +100,30 @@ internal fun NowPlayingScreen(
     onCoverPlaced: (LayoutCoordinates) -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: () -> Unit,
+    stageModeActive: Boolean = false,
+    onOpenStageMode: () -> Unit = {},
 ) {
     // The background follows the swipe; the ink follows the target page.
     val style = state.settings.playerStyle
-    val scene = state.settings.ambientScene
+    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
+    val chameleon =
+        rememberEffectiveAmbientScene(
+            configured = state.settings.ambientScene,
+            palette = atmospherePalette,
+            waveform = state.waveform,
+        )
+    val scene = chameleon.scene
+    val sceneCrossfade = rememberAmbientSceneCrossfade(scene)
+    val sceneIntensity by animateFloatAsState(
+        targetValue = chameleon.intensity,
+        animationSpec = tween(600),
+        label = "classicSceneIntensity",
+    )
+    val sceneTintStrength by animateFloatAsState(
+        targetValue = if (state.settings.ambientSceneTint) 1f else 0f,
+        animationSpec = tween(450),
+        label = "classicSceneTint",
+    )
     val activeField = effectivePlayerField(field, style, scene)
     val targetGround = PlayerPage.entries[pager.targetPage].ground(activeField)
     val ink by animateColorAsState(targetGround.inkOn(), tween(PAGE_MS), label = "playerInk")
@@ -116,19 +138,48 @@ internal fun NowPlayingScreen(
     val wide = windowShape().wide
     val steps = rememberSeekSteps()
     val paint by animateFieldAsState(activeField)
-    val atmospherePalette = rememberAtmospherePalette(state.cover, fallback = field)
     val playing = rememberIsPlaying(player)
     val view = LocalView.current
     val colliders = remember { SceneColliders() }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    val sceneActive by remember(scene) {
+    val sceneActive by remember(scene, sceneCrossfade.previous, stageModeActive) {
         derivedStateOf {
-            scene != AmbientScene.NONE &&
+            !stageModeActive &&
+                (scene != AmbientScene.NONE || sceneCrossfade.previous != null) &&
                 sheetProgress() > 0.02f &&
                 pager.currentPage == PlayerPage.PLAYING.ordinal
         }
     }
     LaunchedEffect(scene) { if (scene == AmbientScene.NONE) colliders.reset() }
+    val auroraEnergy =
+        rememberSceneEnergyProvider(
+            player = player,
+            waveform = state.waveform,
+            durationMs = state.durationMs,
+            active =
+                sceneActive &&
+                    playing &&
+                    (scene == AmbientScene.AURORA || sceneCrossfade.previous == AmbientScene.AURORA),
+        )
+    val resolvedVisualizer =
+        resolveVisualizerStyle(state.settings.visualizerStyle, state.settings.playerLayout)
+    val visualizerActive by remember(resolvedVisualizer, pager, stageModeActive) {
+        derivedStateOf {
+            !stageModeActive &&
+                resolvedVisualizer != VisualizerStyle.OFF &&
+                sheetProgress() > 0.05f &&
+                (wide || pager.currentPage == PlayerPage.PLAYING.ordinal)
+        }
+    }
+    val visualizerEngine =
+        rememberAudioVisualizerEngine(
+            style = resolvedVisualizer,
+            player = player,
+            waveform = state.waveform,
+            durationMs = state.durationMs,
+            playing = playing,
+            active = visualizerActive,
+        )
     val sceneController =
         rememberAmbientSceneController(
             scene = scene,
@@ -137,10 +188,12 @@ internal fun NowPlayingScreen(
             colliders = colliders,
             viewportSize = { viewportSize },
             onBoltStrike = { DmtHaptics.tick(view, state.settings.hapticsEnabled) },
+            secondaryScene = sceneCrossfade.previous,
+            energy = auroraEnergy,
         )
     val sceneVisibility = {
         val pos = pager.currentPage + pager.currentPageOffsetFraction
-        (1f - pos.coerceIn(0f, 1f)) * transitionSegment(sheetProgress(), 0.25f, 0.90f)
+        (1f - pos.coerceIn(0f, 1f)) * transitionSegment(sheetProgress(), 0.25f, 0.90f) * sceneIntensity
     }
     val recordCoverPlaced: (LayoutCoordinates) -> Unit = { coords ->
         onCoverPlaced(coords)
@@ -241,6 +294,8 @@ internal fun NowPlayingScreen(
                     controller = sceneController,
                     palette = atmospherePalette,
                     visibility = sceneVisibility,
+                    crossfade = sceneCrossfade,
+                    tintStrength = { sceneTintStrength },
                 )
                 .atmosphereBackdrop(
                     palette = atmospherePalette,
@@ -272,16 +327,29 @@ internal fun NowPlayingScreen(
                                 atmospherePalette = atmospherePalette,
                                 onLongPress = onCoverLongPress,
                                 onRequestSkip = requestSkip,
+                                visualizerEngine = visualizerEngine,
+                                visualizerStyle = resolvedVisualizer,
                             )
                         }
                     }
                     Column(modifier = Modifier.weight(0.54f).fillMaxHeight()) {
-                        PageTabs(
-                            pager,
-                            ink,
-                            restingInk,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = headerChoreography.padding(top = 4.dp),
-                        )
+                        ) {
+                            PageTabs(
+                                pager,
+                                ink,
+                                restingInk,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StageModeButton(
+                                ink = ink,
+                                haptics = state.settings.hapticsEnabled,
+                                onClick = onOpenStageMode,
+                                modifier = Modifier.padding(end = 10.dp),
+                            )
+                        }
                         Pages(
                             state,
                             player,
@@ -302,6 +370,8 @@ internal fun NowPlayingScreen(
                             colliders::recordPlayButton,
                             onOpenArtist,
                             onCoverLongPress,
+                            visualizerEngine,
+                            resolvedVisualizer,
                         )
                     }
                 }
@@ -313,6 +383,12 @@ internal fun NowPlayingScreen(
                     ) {
                         CollapseButton(ink, onClick = onCollapse)
                         PageTabs(pager, ink, restingInk, modifier = Modifier.weight(1f), inset = 6.dp)
+                        StageModeButton(
+                            ink = ink,
+                            haptics = state.settings.hapticsEnabled,
+                            onClick = onOpenStageMode,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
                     }
                     Pages(
                         state,
@@ -334,6 +410,8 @@ internal fun NowPlayingScreen(
                         colliders::recordPlayButton,
                         onOpenArtist,
                         onCoverLongPress,
+                        visualizerEngine,
+                        resolvedVisualizer,
                     )
                 }
             }
@@ -345,6 +423,8 @@ internal fun NowPlayingScreen(
                     controller = sceneController,
                     palette = atmospherePalette,
                     visibility = sceneVisibility,
+                    crossfade = sceneCrossfade,
+                    tintStrength = { sceneTintStrength },
                 ),
         )
     }
@@ -358,6 +438,28 @@ private fun CollapseButton(ink: Color, onClick: () -> Unit) {
         onClick = onClick,
         ink = ink,
         modifier = Modifier.padding(start = 6.dp),
+    )
+}
+
+@Composable
+private fun StageModeButton(
+    ink: Color,
+    haptics: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val view = LocalView.current
+    IconTap(
+        icon = DmtIcons.Stage,
+        description = stringResource(R.string.stage_mode_open),
+        ink = ink,
+        size = 42.dp,
+        iconSize = 20.dp,
+        onClick = {
+            DmtHaptics.tick(view, haptics)
+            onClick()
+        },
+        modifier = modifier,
     )
 }
 
@@ -402,6 +504,8 @@ private fun ColumnScope.Pages(
     onPlayButtonPlaced: (LayoutCoordinates) -> Unit,
     onOpenArtist: () -> Unit,
     onCoverLongPress: () -> Unit,
+    visualizerEngine: AudioVisualizerEngine,
+    visualizerStyle: VisualizerStyle,
 ) {
     val scope = rememberCoroutineScope()
     val secondaryPageModifier =
@@ -438,6 +542,8 @@ private fun ColumnScope.Pages(
                     armedSkip = armedSkip,
                     onRequestSkip = onRequestSkip,
                     onConfirmArmedSkip = onConfirmArmedSkip,
+                    visualizerEngine = visualizerEngine,
+                    visualizerStyle = visualizerStyle,
                 )
 
             PlayerPage.LYRICS ->

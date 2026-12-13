@@ -9,6 +9,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dev.jyotiraditya.dmt.domain.model.AudioDecoderPreference
@@ -39,8 +42,18 @@ internal fun Context.buildMusicPlayer(
     decoderPreference: AudioDecoderPreference = AudioDecoderPreference.SYSTEM_FIRST,
 ): ExoPlayer {
     val renderers =
-        DefaultRenderersFactory(this)
-            .setExtensionRendererMode(decoderPreference.extensionRendererMode())
+        object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink =
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(TeeAudioProcessor(LiveAudioTap)))
+                    .build()
+        }.setExtensionRendererMode(decoderPreference.extensionRendererMode())
             .setEnableDecoderFallback(true)
     val offload =
         AudioOffloadPreferences.Builder()

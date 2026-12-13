@@ -13,6 +13,7 @@ import dev.jyotiraditya.lyrics.Lyrics
 import dev.jyotiraditya.lyrics.LyricsParser
 import dev.jyotiraditya.lyrics.LyricsTags
 import java.io.File
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,4 +74,19 @@ class LyricsRepository @Inject constructor(@param:ApplicationContext private val
         .asSequence()
         .mapNotNull { file -> runCatching { file.readText() }.getOrNull() }
         .firstNotNullOfOrNull(LyricsParser::parse)
+
+    /** Optional secondary translation sidecar (e.g. `Song.es.lrc` or `Song.tr.lrc`) next to [path]. */
+    suspend fun localTranslationFor(path: String): Lyrics? {
+        if (!allFilesAccess || path.isBlank()) return null
+        val track = File(path)
+        val lang = Locale.getDefault().language.lowercase(Locale.ROOT)
+        val suffixes = listOf(lang, "es", "en", "tr", "trans").distinct()
+        val candidates =
+            suffixes.flatMap { suffix ->
+                listOf("lrc", "ttml").map { ext ->
+                    File(track.parentFile, "${track.nameWithoutExtension}.$suffix.$ext")
+                }
+            }
+        return cached("translation:$lang:$path", candidates) { sidecarLyrics(candidates) }
+    }
 }

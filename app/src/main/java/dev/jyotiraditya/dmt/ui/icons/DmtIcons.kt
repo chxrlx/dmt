@@ -44,4 +44,5 @@ object DmtIcons {
     val Bookmark = R.drawable.ic_bookmark
     val Share = R.drawable.ic_share
     val Note = R.drawable.ic_note
+    val Stage = R.drawable.ic_stage
 }

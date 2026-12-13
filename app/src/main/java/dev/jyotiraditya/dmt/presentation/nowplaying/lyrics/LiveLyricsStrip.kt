@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -54,7 +55,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
+import dev.jyotiraditya.dmt.domain.model.effectiveLyricPositionMs
 import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingUiState
 import dev.jyotiraditya.dmt.ui.components.DmtIcon
 import dev.jyotiraditya.dmt.ui.components.pressable
@@ -83,6 +86,7 @@ internal data class LiveVocalLine(
     val isBacking: Boolean,
     val startMs: Long,
     val endMs: Long,
+    val translation: String? = null,
 )
 
 /** Snapshot of active primary vocal, simultaneous duet/backing companion, and upcoming line. */
@@ -96,6 +100,8 @@ internal data class LiveLyricsPreview(
 
 private sealed interface SecondarySlot {
     data class Companion(val vocal: LiveVocalLine) : SecondarySlot
+
+    data class Translation(val text: String) : SecondarySlot
 
     data class Next(val text: String) : SecondarySlot
 }
@@ -113,10 +119,13 @@ private data class SecondarySlotTarget(
 )
 
 /** Picks the primary singable run of [line] with word offsets rebased onto the trimmed text. */
-internal fun resolveStripRun(line: LyricLine, romanized: Boolean): LyricRun {
-    val shown = if (romanized) line.romanized() else line
-    val runs = buildRuns(shown)
-    return runs.firstOrNull { !it.background } ?: runs.first()
+internal fun resolveStripRun(
+    line: LyricLine,
+    romanized: Boolean,
+    readingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
+): LyricRun {
+    val display = resolveLyricDisplay(line = line, mode = readingMode, romanizedFallback = romanized)
+    return display.mainRuns.firstOrNull { !it.background } ?: display.mainRuns.first()
 }
 
 private fun LyricLine.isBackingOnly(): Boolean =
@@ -129,9 +138,23 @@ private fun effectiveLineEndMs(lines: List<LyricLine>, index: Int): Long {
     return nextStart ?: (line.startMs + FALLBACK_LINE_MS)
 }
 
-private fun displayTextFor(line: LyricLine, romanized: Boolean): String {
-    val shown = if (romanized) line.romanized() else line
-    return buildRuns(shown).firstOrNull { !it.background }?.text ?: shown.text
+private fun displayTextFor(
+    line: LyricLine,
+    romanized: Boolean,
+    readingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
+): String = resolveStripRun(line, romanized, readingMode).text
+
+private fun translationForMode(
+    line: LyricLine,
+    readingMode: LyricsReadingMode,
+): String? = when (readingMode) {
+    LyricsReadingMode.BILINGUAL,
+    LyricsReadingMode.ROMANIZED_TRANSLATION,
+    -> preferredTranslationText(line)
+
+    LyricsReadingMode.ORIGINAL,
+    LyricsReadingMode.TRANSLATION_ONLY,
+    -> null
 }
 
 private fun toLiveVocal(
@@ -139,6 +162,7 @@ private fun toLiveVocal(
     endMs: Long,
     run: LyricRun,
     isBacking: Boolean,
+    readingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
 ): LiveVocalLine =
     LiveVocalLine(
         text = run.text,
@@ -148,6 +172,7 @@ private fun toLiveVocal(
         isBacking = isBacking,
         startMs = line.startMs,
         endMs = endMs,
+        translation = if (isBacking) null else translationForMode(line, readingMode),
     )
 
 /**
@@ -158,6 +183,7 @@ internal fun liveLyricsPreviewAt(
     lyrics: Lyrics?,
     positionMs: Long,
     romanized: Boolean = false,
+    readingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
 ): LiveLyricsPreview {
     if (lyrics == null || lyrics.lines.isEmpty()) {
         return LiveLyricsPreview(
@@ -173,10 +199,10 @@ internal fun liveLyricsPreviewAt(
         val first = visible.getOrNull(0)
         val firstVocal =
             first?.let {
-                val run = resolveStripRun(it, romanized)
-                toLiveVocal(it, it.endMs, run, isBacking = false)
+                val run = resolveStripRun(it, romanized, readingMode)
+                toLiveVocal(it, it.endMs, run, isBacking = false, readingMode = readingMode)
             }
-        val secondText = visible.getOrNull(1)?.let { displayTextFor(it, romanized) }
+        val secondText = visible.getOrNull(1)?.let { displayTextFor(it, romanized, readingMode) }
         return LiveLyricsPreview(
             primary = firstVocal,
             companion = null,
@@ -220,32 +246,33 @@ internal fun liveLyricsPreviewAt(
         }
 
         val primaryLine = lines[primaryIdx]
-        val shownPrimary = if (romanized) primaryLine.romanized() else primaryLine
-        val primaryRuns = buildRuns(shownPrimary)
+        val display = resolveLyricDisplay(primaryLine, readingMode, romanized)
         val primaryRun =
-            primaryRuns.firstOrNull { !it.background } ?: primaryRuns.first()
+            display.mainRuns.firstOrNull { !it.background } ?: display.mainRuns.first()
         val primaryVocal =
             toLiveVocal(
                 line = primaryLine,
                 endMs = effectiveLineEndMs(lines, primaryIdx),
                 run = primaryRun,
                 isBacking = primaryLine.isBackingOnly() || primaryRun.background,
+                readingMode = readingMode,
             )
 
         val companionVocal: LiveVocalLine? =
             if (companionIdx != null) {
                 val compLine = lines[companionIdx]
-                val shownComp = if (romanized) compLine.romanized() else compLine
-                val compRuns = buildRuns(shownComp)
+                val compDisplay = resolveLyricDisplay(compLine, readingMode, romanized)
                 val compRun =
-                    compRuns.firstOrNull { it.text.isNotBlank() } ?: compRuns.first()
+                    compDisplay.mainRuns.firstOrNull { it.text.isNotBlank() } ?: compDisplay.mainRuns.first()
                 toLiveVocal(
                     line = compLine,
                     endMs = effectiveLineEndMs(lines, companionIdx),
                     run = compRun,
                     isBacking = compLine.isBackingOnly() || compRun.background,
+                    readingMode = LyricsReadingMode.ORIGINAL,
                 )
             } else {
+                val primaryRuns = display.mainRuns
                 val inlineBgRuns =
                     primaryRuns.filter { it.background && it.text.isNotBlank() }
                 val activeInlineBg =
@@ -264,6 +291,7 @@ internal fun liveLyricsPreviewAt(
                         endMs = effectiveLineEndMs(lines, primaryIdx),
                         run = bgRun,
                         isBacking = true,
+                        readingMode = LyricsReadingMode.ORIGINAL,
                     )
                 }
             }
@@ -277,7 +305,7 @@ internal fun liveLyricsPreviewAt(
         return LiveLyricsPreview(
             primary = primaryVocal,
             companion = companionVocal,
-            next = nextLine?.let { displayTextFor(it, romanized) },
+            next = nextLine?.let { displayTextFor(it, romanized, readingMode) },
             isSynced = true,
             isWordSynced = wordSynced,
         )
@@ -291,7 +319,7 @@ internal fun liveLyricsPreviewAt(
         return LiveLyricsPreview(
             primary = null,
             companion = null,
-            next = firstLine?.let { displayTextFor(it, romanized) },
+            next = firstLine?.let { displayTextFor(it, romanized, readingMode) },
             isSynced = true,
             isWordSynced = wordSynced,
         )
@@ -314,8 +342,14 @@ internal fun liveLyricsPreviewAt(
             val lineEnd = effectiveLineEndMs(lines, lastIdx)
             val shouldLinger = upcomingLine == null || positionMs <= lineEnd + BREAK_LINGER_MS
             if (shouldLinger) {
-                val run = resolveStripRun(line, romanized)
-                toLiveVocal(line, lineEnd, run, isBacking = line.isBackingOnly() || run.background)
+                val run = resolveStripRun(line, romanized, readingMode)
+                toLiveVocal(
+                    line = line,
+                    endMs = lineEnd,
+                    run = run,
+                    isBacking = line.isBackingOnly() || run.background,
+                    readingMode = readingMode,
+                )
             } else {
                 null
             }
@@ -326,7 +360,7 @@ internal fun liveLyricsPreviewAt(
     return LiveLyricsPreview(
         primary = lingerPrimary,
         companion = null,
-        next = upcomingLine?.let { displayTextFor(it, romanized) },
+        next = upcomingLine?.let { displayTextFor(it, romanized, readingMode) },
         isSynced = true,
         isWordSynced = wordSynced,
     )
@@ -340,10 +374,28 @@ private fun rememberLivePreviewState(
 ): Pair<State<Long>, LiveLyricsPreview> {
     val lyrics = state.lyrics.lyrics
     val romanized = state.settings.romanizedLyrics
+    val readingMode = state.settings.lyricsReadingMode
+    val offsetMs = state.lyrics.offsetMs
     val progress = rememberProgressStateWithTickInterval(player)
-    val position = remember(progress) { derivedStateOf { progress.currentPositionMs + STRIP_LEAD_MS } }
-    val preview by remember(lyrics, position, romanized) {
-        derivedStateOf { liveLyricsPreviewAt(lyrics, position.value, romanized) }
+    val position =
+        remember(progress, offsetMs) {
+            derivedStateOf {
+                effectiveLyricPositionMs(
+                    playbackMs = progress.currentPositionMs,
+                    offsetMs = offsetMs,
+                    leadMs = STRIP_LEAD_MS,
+                )
+            }
+        }
+    val preview by remember(lyrics, position, romanized, readingMode) {
+        derivedStateOf {
+            liveLyricsPreviewAt(
+                lyrics = lyrics,
+                positionMs = position.value,
+                romanized = romanized,
+                readingMode = readingMode,
+            )
+        }
     }
     return position to preview
 }
@@ -495,6 +547,7 @@ private fun LivePreviewColumns(
         val secondarySlot: SecondarySlot? =
             when {
                 preview.companion != null -> SecondarySlot.Companion(preview.companion)
+                preview.primary?.translation != null -> SecondarySlot.Translation(preview.primary.translation)
                 preview.next != null -> SecondarySlot.Next(preview.next)
                 else -> null
             }
@@ -558,6 +611,20 @@ private fun LivePreviewColumns(
                             )
                         }
                     }
+
+                    is SecondarySlot.Translation ->
+                        Text(
+                            text = slot.text,
+                            style =
+                                companionStyle.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                                ),
+                            color = lerp(ink, accent, 0.28f).copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
                     is SecondarySlot.Next ->
                         Text(
@@ -655,7 +722,7 @@ internal fun LiveLyricsStrip(
                 val effectiveMotion =
                     resolveEffectiveLyricsMotion(
                         state.settings.lyricsMotion,
-                        state.settings.ambientScene,
+                        LocalResolvedAmbientScene.current ?: state.settings.ambientScene,
                     )
                 val energy =
                     remember(state.waveform, state.durationMs, position) {
@@ -688,6 +755,12 @@ internal fun LiveLyricsStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (preview.isSynced) {
+                LyricsOffsetBadge(
+                    offsetMs = shown.offsetMs,
+                    accent = coverPalette.highlight,
+                )
+            }
             if (preview.isWordSynced) {
                 DmtIcon(
                     icon = DmtIcons.SyncWave,
@@ -772,7 +845,7 @@ internal fun MorphingLyricRibbon(
                 val effectiveMotion =
                     resolveEffectiveLyricsMotion(
                         state.settings.lyricsMotion,
-                        state.settings.ambientScene,
+                        LocalResolvedAmbientScene.current ?: state.settings.ambientScene,
                     )
                 val energy =
                     remember(state.waveform, state.durationMs, position) {
@@ -883,7 +956,7 @@ internal fun ModularLyricDisplay(
                     val effectiveMotion =
                         resolveEffectiveLyricsMotion(
                             state.settings.lyricsMotion,
-                            state.settings.ambientScene,
+                            LocalResolvedAmbientScene.current ?: state.settings.ambientScene,
                         )
                     val energy =
                         remember(state.waveform, state.durationMs, position) {
@@ -916,6 +989,12 @@ internal fun ModularLyricDisplay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (preview.isSynced) {
+                    LyricsOffsetBadge(
+                        offsetMs = shown.offsetMs,
+                        accent = coverPalette.highlight,
+                    )
+                }
                 if (preview.isWordSynced) {
                     DmtIcon(
                         icon = DmtIcons.SyncWave,

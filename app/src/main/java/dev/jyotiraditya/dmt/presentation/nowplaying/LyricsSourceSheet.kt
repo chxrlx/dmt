@@ -1,10 +1,18 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -20,14 +30,19 @@ import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.LyricsTiming
 import dev.jyotiraditya.dmt.presentation.nowplaying.lyrics.label
+import dev.jyotiraditya.dmt.ui.components.DmtIcon
 import dev.jyotiraditya.dmt.ui.components.DmtSheet
 import dev.jyotiraditya.dmt.ui.components.SelectionMark
 import dev.jyotiraditya.dmt.ui.components.SheetHeader
+import dev.jyotiraditya.dmt.ui.components.pressable
 import dev.jyotiraditya.dmt.ui.components.pressableSelect
+import dev.jyotiraditya.dmt.ui.icons.DmtIcons
 import dev.jyotiraditya.dmt.ui.theme.Ink
 import dev.jyotiraditya.dmt.ui.theme.Margin
 import dev.jyotiraditya.dmt.ui.theme.Muted
 import dev.jyotiraditya.dmt.ui.theme.rowFill
+import dev.jyotiraditya.dmt.util.DmtHaptics
+import dev.jyotiraditya.dmt.util.LocalHapticsEnabled
 
 /** Picks where lyrics come from, tagging each source with what it has for the track. */
 @Composable
@@ -37,7 +52,24 @@ fun LyricsSourceSheet(
     sources: Map<LyricsSource, LyricsSourceStatus>,
     onPick: (LyricsSource) -> Unit,
     onDismiss: () -> Unit,
+    canLinkTranslation: Boolean = false,
+    linkedTranslationName: String? = null,
+    onLinkTranslation: (fileName: String, rawContent: String) -> Unit = { _, _ -> },
+    onUnlinkTranslation: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val haptics = LocalHapticsEnabled.current
+    val translationPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val (fileName, text) = readLyricFile(context, uri)
+                if (text != null) {
+                    onLinkTranslation(fileName, text)
+                }
+            }
+        }
+
     DmtSheet(onDismiss = onDismiss) {
         SheetHeader(title = stringResource(R.string.lyrics_source_title), meta = trackTitle)
         Column(modifier = Modifier.selectableGroup()) {
@@ -56,7 +88,136 @@ fun LyricsSourceSheet(
                 )
             }
         }
+        if (canLinkTranslation) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .height(1.dp)
+                        .background(Ink.copy(alpha = 0.08f)),
+            )
+            TranslationLinkerRow(
+                linkedName = linkedTranslationName,
+                onPickFile = {
+                    DmtHaptics.tick(view, haptics)
+                    translationPicker.launch(arrayOf("text/*", "application/octet-stream"))
+                },
+                onUnlink = {
+                    DmtHaptics.tick(view, haptics)
+                    onUnlinkTranslation()
+                },
+            )
+        }
     }
+}
+
+@Composable
+private fun TranslationLinkerRow(
+    linkedName: String?,
+    onPickFile: () -> Unit,
+    onUnlink: () -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Margin, vertical = 14.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.lyrics_translation_section),
+            style = MaterialTheme.typography.labelMedium,
+            color = Muted,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text =
+                        if (linkedName != null) {
+                            stringResource(R.string.lyrics_translation_linked, linkedName)
+                        } else {
+                            stringResource(R.string.lyrics_translation_link)
+                        },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.lyrics_translation_link_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            val pickLabel =
+                stringResource(
+                    if (linkedName != null) {
+                        R.string.lyrics_translation_change
+                    } else {
+                        R.string.lyrics_translation_link
+                    },
+                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier =
+                    Modifier
+                        .border(1.dp, Ink.copy(alpha = 0.22f))
+                        .pressable(onClick = onPickFile, label = pickLabel)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                DmtIcon(icon = DmtIcons.Lyrics, tint = Ink, size = 16.dp)
+                Text(
+                    text =
+                        if (linkedName != null) {
+                            stringResource(R.string.lyrics_translation_change)
+                        } else {
+                            pickLabel.substringBefore(' ')
+                        },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Ink,
+                )
+            }
+            if (linkedName != null) {
+                val removeLabel = stringResource(R.string.lyrics_translation_unlink)
+                Text(
+                    text = removeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Muted,
+                    modifier =
+                        Modifier
+                            .border(1.dp, Ink.copy(alpha = 0.16f))
+                            .pressable(onClick = onUnlink, label = removeLabel)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun readLyricFile(context: android.content.Context, uri: Uri): Pair<String, String?> {
+    val displayName =
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+    val fallbackName = uri.lastPathSegment?.substringAfterLast('/') ?: "translation.lrc"
+    val content =
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }.getOrNull()
+    return (displayName ?: fallbackName) to content
 }
 
 @Composable

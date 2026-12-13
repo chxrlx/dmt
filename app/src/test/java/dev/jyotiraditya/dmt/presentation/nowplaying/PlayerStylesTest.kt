@@ -1,6 +1,7 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying
 
 import androidx.compose.ui.graphics.Color
+import dev.jyotiraditya.dmt.domain.model.AmbientScene
 import dev.jyotiraditya.dmt.domain.model.AudioQuality
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.domain.model.Spec
@@ -17,6 +18,9 @@ class PlayerStylesTest {
         assertEquals(coverColor, effectivePlayerField(coverColor, PlayerStyle.VINYL))
         assertEquals(coverColor, effectivePlayerField(coverColor, PlayerStyle.EDITORIAL))
         assertEquals(Night, effectivePlayerField(coverColor, PlayerStyle.ATMOSPHERE))
+        assertEquals(AuroraNight, effectivePlayerField(coverColor, PlayerStyle.CLASSIC, AmbientScene.AURORA))
+        assertEquals(WindowGlassNight, effectivePlayerField(coverColor, PlayerStyle.CLASSIC, AmbientScene.WINDOW_RAIN))
+        assertEquals(Night, effectivePlayerField(coverColor, PlayerStyle.CLASSIC, AmbientScene.AUTO))
     }
 
     @Test
@@ -118,5 +122,26 @@ class PlayerStylesTest {
         val pressed = vinylPressingColor(warmCover)
         assertTrue(pressed.red > pressed.blue)
         assertTrue(pressed.red > 0.18f && pressed.red < 0.60f)
+    }
+
+    @Test
+    fun `miniToFullVinylPull bridges peeking mini disc into full turntable monotonically`() {
+        val expectedStart = MINI_VINYL_PEEK_RATIO
+        assertEquals(expectedStart, miniToFullVinylPull(sheetProgress = 0f, playPull = 1f), 0.0001f)
+        assertEquals(
+            expectedStart * 0.55f,
+            miniToFullVinylPull(sheetProgress = 0f, playPull = 0.55f),
+            0.0001f,
+        )
+
+        var previous = expectedStart
+        for (step in 1..100) {
+            val current = miniToFullVinylPull(sheetProgress = step / 100f, playPull = 1f)
+            assertTrue(current >= previous)
+            previous = current
+        }
+
+        assertEquals(1f, miniToFullVinylPull(sheetProgress = 1f, playPull = 1f), 0.0001f)
+        assertEquals(0.55f, miniToFullVinylPull(sheetProgress = 1f, playPull = 0.55f), 0.0001f)
     }
 }

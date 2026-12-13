@@ -5,12 +5,15 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntSize
@@ -36,13 +40,16 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 private const val TAG = "AmbientScene"
+private const val SCENE_CROSSFADE_MS = 900
 
 private const val STORM_CLOUDS_AGSL = """
 uniform float2 uResolution;
 uniform float uTime;
 uniform float3 uPrimary;
+uniform float3 uSecondary;
 uniform float uFlash;
 uniform float2 uFlashPos;
+uniform float uTint;
 uniform float uVisibility;
 
 float2 hash2(float2 p) {
@@ -109,10 +116,11 @@ half4 main(float2 fragCoord) {
     // Subtle rain mist rising from the lower horizon.
     float lowMist = smoothstep(0.52, 1.0, uv.y) * (0.10 + 0.08 * scud);
 
+    float tint = clamp(uTint, 0.0, 1.0);
     float3 nightSky = float3(0.032, 0.042, 0.066);
     float3 cloudDark = float3(0.055, 0.072, 0.110);
-    float3 cloudMid = mix(float3(0.11, 0.15, 0.23), uPrimary * 0.45 + float3(0.09, 0.12, 0.18), 0.12);
-    float3 flashCol = mix(float3(0.74, 0.88, 1.0), uPrimary, 0.14);
+    float3 cloudMid = mix(float3(0.11, 0.15, 0.23), uPrimary * 0.56 + float3(0.06, 0.08, 0.12), 0.58 * tint);
+    float3 flashCol = mix(float3(0.74, 0.88, 1.0), mix(uPrimary, uSecondary, 0.35), 0.56 * tint);
 
     float3 cloudCol = mix(cloudDark, cloudMid, smoothstep(0.25, 0.82, scud));
     float3 col = mix(nightSky, cloudCol, cloud * 0.82 * uVisibility);
@@ -128,6 +136,7 @@ uniform float uTime;
 uniform float3 uPrimary;
 uniform float3 uSecondary;
 uniform float3 uTertiary;
+uniform float uTint;
 uniform float uVisibility;
 
 float2 hash2(float2 p) {
@@ -204,11 +213,16 @@ half4 main(float2 fragCoord) {
     float coreGlow1 = exp(-length(p - core1) * 3.4) * (0.85 + 0.15 * sin(uTime * 0.65));
     float coreGlow2 = exp(-length(p - core2) * 3.8) * (0.85 + 0.15 * cos(uTime * 0.52 + 1.2));
 
+    float tint = clamp(uTint, 0.0, 1.0);
+    float3 pCol = mix(float3(0.24, 0.56, 0.96), uPrimary, tint);
+    float3 sCol = mix(float3(0.18, 0.82, 0.78), uSecondary, tint);
+    float3 tCol = mix(float3(0.86, 0.38, 0.56), uTertiary, tint);
+
     float3 voidCol = float3(0.012, 0.016, 0.031);
-    float3 veilCol = mix(uTertiary * 0.55, uPrimary * 0.72, smoothstep(0.32, 0.78, nFine));
-    float3 cloudCol = mix(uPrimary * 0.82, uSecondary * 0.92, smoothstep(0.40, 0.88, nFine));
-    float3 rimTint = mix(uPrimary, float3(1.0, 0.94, 0.88), 0.45);
-    float3 nurseryTint = mix(uSecondary, float3(0.86, 0.93, 1.0), 0.42);
+    float3 veilCol = mix(tCol * 0.55, pCol * 0.72, smoothstep(0.32, 0.78, nFine));
+    float3 cloudCol = mix(pCol * 0.82, sCol * 0.92, smoothstep(0.40, 0.88, nFine));
+    float3 rimTint = mix(pCol, float3(1.0, 0.94, 0.88), 0.45);
+    float3 nurseryTint = mix(sCol, float3(0.86, 0.93, 1.0), 0.42);
 
     float ridge = clamp(1.0 - abs(nMain - nFine) * 3.2, 0.0, 1.0);
     float ionization = pow(ridge, 3.4) * bandMask;
@@ -219,7 +233,7 @@ half4 main(float2 fragCoord) {
     gas *= transmit;
     gas += rimTint * coreGlow1 * 0.40 * (0.45 + 0.55 * transmit);
     gas += nurseryTint * coreGlow2 * 0.34 * (0.45 + 0.55 * transmit);
-    gas += mix(uPrimary, float3(0.95, 0.97, 1.0), 0.42) * ionization * 0.36 * transmit;
+    gas += mix(pCol, float3(0.95, 0.97, 1.0), 0.42) * ionization * 0.36 * transmit;
 
     float vignette = 1.0 - smoothstep(0.42, 1.18, length(p));
     float3 col = voidCol + gas * (0.58 + 0.42 * vignette);
@@ -266,9 +280,36 @@ internal class AmbientSceneController(
     val sunlit: SunlitSimulation,
     val embers: EmbersSimulation,
     val snowfall: SnowfallSimulation,
+    val aurora: AuroraSimulation,
+    val windowRain: WindowRainSimulation,
 ) {
     var frameClock by mutableLongStateOf(0L)
     var elapsedSec by mutableFloatStateOf(0f)
+}
+
+@Stable
+internal class AmbientSceneCrossfade(initial: AmbientScene) {
+    var current by mutableStateOf(initial)
+        internal set
+    var previous by mutableStateOf<AmbientScene?>(null)
+        internal set
+    internal val progressAnim = Animatable(1f)
+    val progress: Float get() = progressAnim.value
+}
+
+@Composable
+internal fun rememberAmbientSceneCrossfade(scene: AmbientScene): AmbientSceneCrossfade {
+    val crossfade = remember { AmbientSceneCrossfade(scene) }
+    LaunchedEffect(scene) {
+        if (scene != crossfade.current) {
+            crossfade.previous = crossfade.current
+            crossfade.current = scene
+            crossfade.progressAnim.snapTo(0f)
+            crossfade.progressAnim.animateTo(1f, tween(SCENE_CROSSFADE_MS))
+            crossfade.previous = null
+        }
+    }
+    return crossfade
 }
 
 @Composable
@@ -279,6 +320,8 @@ internal fun rememberAmbientSceneController(
     colliders: SceneColliders,
     viewportSize: () -> IntSize,
     onBoltStrike: () -> Unit,
+    secondaryScene: AmbientScene? = null,
+    energy: () -> Float = { 0.5f },
 ): AmbientSceneController {
     val controller = remember {
         AmbientSceneController(
@@ -288,11 +331,15 @@ internal fun rememberAmbientSceneController(
             sunlit = SunlitSimulation(),
             embers = EmbersSimulation(),
             snowfall = SnowfallSimulation(),
+            aurora = AuroraSimulation(),
+            windowRain = WindowRainSimulation(),
         )
     }
 
-    LaunchedEffect(scene, playing, active) {
-        if (scene == AmbientScene.NONE || !active) return@LaunchedEffect
+    LaunchedEffect(scene, secondaryScene, playing, active) {
+        val hasPrimary = scene != AmbientScene.NONE && scene != AmbientScene.AUTO
+        val hasSecondary = secondaryScene != null && secondaryScene != AmbientScene.NONE && secondaryScene != AmbientScene.AUTO
+        if ((!hasPrimary && !hasSecondary) || !active) return@LaunchedEffect
         var lastNs = 0L
         while (true) {
             withFrameNanos { now ->
@@ -301,38 +348,53 @@ internal fun rememberAmbientSceneController(
                     val size = viewportSize()
                     val w = size.width.toFloat()
                     val h = size.height.toFloat()
-                    when (scene) {
-                        AmbientScene.STORM -> {
-                            if (w > 0f && h > 0f) {
-                                val struck =
-                                    controller.storm.step(
-                                        dtSec = dt,
-                                        width = w,
-                                        height = h,
-                                        playing = playing,
-                                        targets = colliders.targets,
-                                    )
-                                if (struck) onBoltStrike()
+                    val currentEnergy = if (playing) energy() else 0.25f
+
+                    fun stepOne(target: AmbientScene) {
+                        when (target) {
+                            AmbientScene.STORM -> {
+                                if (w > 0f && h > 0f) {
+                                    val struck =
+                                        controller.storm.step(
+                                            dtSec = dt,
+                                            width = w,
+                                            height = h,
+                                            playing = playing,
+                                            targets = colliders.targets,
+                                        )
+                                    if (struck) onBoltStrike()
+                                }
                             }
+
+                            AmbientScene.NEBULA -> {
+                                controller.elapsedSec += dt * (if (playing) 1f else 0.22f)
+                            }
+
+                            AmbientScene.AURORA ->
+                                controller.aurora.step(dt, playing, currentEnergy)
+
+                            AmbientScene.WINDOW_RAIN ->
+                                controller.windowRain.step(dt, playing)
+
+                            AmbientScene.RAINY_CHILL ->
+                                controller.rainyChill.step(dt, w, h, playing, colliders.targets)
+
+                            AmbientScene.SUNLIT ->
+                                controller.sunlit.step(dt, w, h, playing, colliders.targets)
+
+                            AmbientScene.EMBERS ->
+                                controller.embers.step(dt, w, h, playing, colliders.targets)
+
+                            AmbientScene.SNOWFALL ->
+                                controller.snowfall.step(dt, w, h, playing, colliders.targets)
+
+                            AmbientScene.NONE, AmbientScene.AUTO -> Unit
                         }
+                    }
 
-                        AmbientScene.NEBULA -> {
-                            controller.elapsedSec += dt * (if (playing) 1f else 0.22f)
-                        }
-
-                        AmbientScene.RAINY_CHILL ->
-                            controller.rainyChill.step(dt, w, h, playing, colliders.targets)
-
-                        AmbientScene.SUNLIT ->
-                            controller.sunlit.step(dt, w, h, playing, colliders.targets)
-
-                        AmbientScene.EMBERS ->
-                            controller.embers.step(dt, w, h, playing, colliders.targets)
-
-                        AmbientScene.SNOWFALL ->
-                            controller.snowfall.step(dt, w, h, playing, colliders.targets)
-
-                        AmbientScene.NONE -> Unit
+                    stepOne(scene)
+                    if (secondaryScene != null && secondaryScene != scene) {
+                        stepOne(secondaryScene)
                     }
                     controller.frameClock++
                 }
@@ -350,20 +412,30 @@ internal fun Modifier.ambientSceneBackLayer(
     controller: AmbientSceneController,
     palette: AtmospherePalette,
     visibility: () -> Float,
+    crossfade: AmbientSceneCrossfade? = null,
+    tintStrength: () -> Float = { 1f },
 ): Modifier = composed {
-    if (scene == AmbientScene.NONE) return@composed this
+    val activeCurrent = crossfade?.current ?: scene
+    val activePrev = crossfade?.previous?.takeIf { crossfade.progress < 0.999f }
+    val hasAny =
+        (activeCurrent != AmbientScene.NONE && activeCurrent != AmbientScene.AUTO) ||
+            (activePrev != null && activePrev != AmbientScene.NONE && activePrev != AmbientScene.AUTO)
+    if (!hasAny) return@composed this
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val shader =
-            remember(scene) {
-                when (scene) {
+        val shaderCache = remember { mutableMapOf<AmbientScene, RuntimeShader?>() }
+        fun shaderFor(target: AmbientScene): RuntimeShader? =
+            shaderCache.getOrPut(target) {
+                when (target) {
                     AmbientScene.STORM -> compileShader(STORM_CLOUDS_AGSL)
                     AmbientScene.NEBULA -> compileShader(NEBULA_AGSL)
+                    AmbientScene.AURORA -> compileShader(AURORA_AGSL)
+                    AmbientScene.WINDOW_RAIN -> compileShader(WINDOW_RAIN_AGSL)
                     AmbientScene.RAINY_CHILL -> compileShader(RAINY_CHILL_AGSL)
                     AmbientScene.SUNLIT -> compileShader(SUNLIT_AGSL)
                     AmbientScene.EMBERS -> compileShader(EMBERS_AGSL)
                     AmbientScene.SNOWFALL -> compileShader(SNOWFALL_AGSL)
-                    AmbientScene.NONE -> null
+                    AmbientScene.NONE, AmbientScene.AUTO -> null
                 }
             }
         val platformPaint = remember { PlatformPaint() }
@@ -373,77 +445,154 @@ internal fun Modifier.ambientSceneBackLayer(
             val tick = controller.frameClock
             val vis = visibility().coerceIn(0f, 1f)
             if (vis <= 0.01f) return@drawBehind
+            val tStr = tintStrength().coerceIn(0f, 1f)
 
-            when (scene) {
-                AmbientScene.STORM -> {
-                    val storm = controller.storm
-                    if (shader != null) {
-                        drawStormShader(shader, platformPaint, storm, palette.primary, vis)
-                    } else {
-                        drawStormFallback(storm, palette.primary, vis)
+            fun drawOneBack(target: AmbientScene, alphaVis: Float) {
+                if (alphaVis <= 0.01f) return
+                val shader = shaderFor(target)
+                when (target) {
+                    AmbientScene.STORM -> {
+                        val storm = controller.storm
+                        if (shader != null) {
+                            drawStormShader(shader, platformPaint, storm, palette, tStr, alphaVis)
+                        } else {
+                            drawStormFallback(storm, palette.primary, tStr, alphaVis)
+                        }
+                        drawRainLayer(storm, foreground = false, visibility = alphaVis)
                     }
-                    drawRainLayer(storm, foreground = false, visibility = vis)
-                }
 
-                AmbientScene.NEBULA -> {
-                    if (shader != null) {
-                        drawNebulaShader(
-                            shader = shader,
-                            paint = platformPaint,
-                            time = controller.elapsedSec,
+                    AmbientScene.NEBULA -> {
+                        if (shader != null) {
+                            drawNebulaShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                time = controller.elapsedSec,
+                                palette = palette,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawNebulaFallback(controller.elapsedSec, palette, tStr, alphaVis)
+                        }
+                        drawNebulaStars(controller.stars, controller.elapsedSec, palette, tStr, alphaVis)
+                    }
+
+                    AmbientScene.AURORA -> {
+                        if (shader != null) {
+                            drawAuroraShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                sim = controller.aurora,
+                                palette = palette,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawAuroraFallback(controller.aurora, palette, tStr, alphaVis)
+                        }
+                        drawAuroraSky(controller.aurora, palette, tStr, alphaVis)
+                    }
+
+                    AmbientScene.WINDOW_RAIN -> {
+                        if (shader != null) {
+                            drawWindowRainShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                timeSec = controller.windowRain.timeSec,
+                                palette = palette,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawWindowRainFallback(controller.windowRain.timeSec, palette, tStr, alphaVis)
+                        }
+                        drawWindowRainGlass(
+                            sim = controller.windowRain,
                             palette = palette,
-                            visibility = vis,
+                            tintStrength = tStr,
+                            shaderActive = shader != null,
+                            visibility = alphaVis,
                         )
-                    } else {
-                        drawNebulaFallback(controller.elapsedSec, palette, vis)
                     }
-                    drawNebulaStars(controller.stars, controller.elapsedSec, palette, vis)
-                }
 
-                AmbientScene.RAINY_CHILL -> {
-                    if (shader != null) {
-                        drawTwoColorShader(
-                            shader,
-                            platformPaint,
-                            controller.rainyChill.timeSec,
-                            palette.primary,
-                            palette.secondary,
-                            vis,
-                        )
-                    } else {
-                        drawRainyChillFallback(controller.rainyChill.timeSec, palette, vis)
+                    AmbientScene.RAINY_CHILL -> {
+                        if (shader != null) {
+                            drawTwoColorShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                time = controller.rainyChill.timeSec,
+                                primary = palette.primary,
+                                secondary = palette.secondary,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawRainyChillFallback(controller.rainyChill.timeSec, palette, tStr, alphaVis)
+                        }
+                        drawRainyChillDrops(controller.rainyChill, palette, tStr, foreground = false, visibility = alphaVis)
                     }
-                    drawRainyChillDrops(controller.rainyChill, foreground = false, visibility = vis)
-                }
 
-                AmbientScene.SUNLIT -> {
-                    if (shader != null) {
-                        drawPrimaryShader(shader, platformPaint, controller.sunlit.timeSec, palette.primary, vis)
-                    } else {
-                        drawSunlitFallback(palette, vis)
+                    AmbientScene.SUNLIT -> {
+                        if (shader != null) {
+                            drawTwoColorShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                time = controller.sunlit.timeSec,
+                                primary = palette.primary,
+                                secondary = palette.secondary,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawSunlitFallback(palette, tStr, alphaVis)
+                        }
+                        drawSunlitMotes(controller.sunlit, palette, tStr, foreground = false, visibility = alphaVis)
                     }
-                    drawSunlitMotes(controller.sunlit, foreground = false, visibility = vis)
-                }
 
-                AmbientScene.EMBERS -> {
-                    if (shader != null) {
-                        drawPrimaryShader(shader, platformPaint, controller.embers.timeSec, palette.primary, vis)
-                    } else {
-                        drawEmbersFallback(controller.embers.timeSec, palette, vis)
+                    AmbientScene.EMBERS -> {
+                        if (shader != null) {
+                            drawTwoColorShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                time = controller.embers.timeSec,
+                                primary = palette.primary,
+                                secondary = palette.secondary,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawEmbersFallback(controller.embers.timeSec, palette, tStr, alphaVis)
+                        }
+                        drawEmbers(controller.embers, palette, tStr, foreground = false, visibility = alphaVis)
                     }
-                    drawEmbers(controller.embers, foreground = false, visibility = vis)
-                }
 
-                AmbientScene.SNOWFALL -> {
-                    if (shader != null) {
-                        drawPrimaryShader(shader, platformPaint, controller.snowfall.timeSec, palette.primary, vis)
-                    } else {
-                        drawSnowfallFallback(palette, vis)
+                    AmbientScene.SNOWFALL -> {
+                        if (shader != null) {
+                            drawTwoColorShader(
+                                shader = shader,
+                                paint = platformPaint,
+                                time = controller.snowfall.timeSec,
+                                primary = palette.primary,
+                                secondary = palette.secondary,
+                                tintStrength = tStr,
+                                visibility = alphaVis,
+                            )
+                        } else {
+                            drawSnowfallFallback(palette, tStr, alphaVis)
+                        }
+                        drawSnowFlakes(controller.snowfall, palette, tStr, foreground = false, visibility = alphaVis)
                     }
-                    drawSnowFlakes(controller.snowfall, foreground = false, visibility = vis)
-                }
 
-                AmbientScene.NONE -> Unit
+                    AmbientScene.NONE, AmbientScene.AUTO -> Unit
+                }
+            }
+
+            if (activePrev != null) {
+                val p = crossfade.progress.coerceIn(0f, 1f)
+                drawOneBack(activePrev, vis * (1f - p))
+                drawOneBack(activeCurrent, vis * p)
+            } else {
+                drawOneBack(activeCurrent, vis)
             }
         }
     } else {
@@ -452,39 +601,67 @@ internal fun Modifier.ambientSceneBackLayer(
             val tick = controller.frameClock
             val vis = visibility().coerceIn(0f, 1f)
             if (vis <= 0.01f) return@drawBehind
+            val tStr = tintStrength().coerceIn(0f, 1f)
 
-            when (scene) {
-                AmbientScene.STORM -> {
-                    drawStormFallback(controller.storm, palette.primary, vis)
-                    drawRainLayer(controller.storm, foreground = false, visibility = vis)
+            fun drawOneFallbackBack(target: AmbientScene, alphaVis: Float) {
+                if (alphaVis <= 0.01f) return
+                when (target) {
+                    AmbientScene.STORM -> {
+                        drawStormFallback(controller.storm, palette.primary, tStr, alphaVis)
+                        drawRainLayer(controller.storm, foreground = false, visibility = alphaVis)
+                    }
+
+                    AmbientScene.NEBULA -> {
+                        drawNebulaFallback(controller.elapsedSec, palette, tStr, alphaVis)
+                        drawNebulaStars(controller.stars, controller.elapsedSec, palette, tStr, alphaVis)
+                    }
+
+                    AmbientScene.AURORA -> {
+                        drawAuroraFallback(controller.aurora, palette, tStr, alphaVis)
+                        drawAuroraSky(controller.aurora, palette, tStr, alphaVis)
+                    }
+
+                    AmbientScene.WINDOW_RAIN -> {
+                        drawWindowRainFallback(controller.windowRain.timeSec, palette, tStr, alphaVis)
+                        drawWindowRainGlass(
+                            sim = controller.windowRain,
+                            palette = palette,
+                            tintStrength = tStr,
+                            shaderActive = false,
+                            visibility = alphaVis,
+                        )
+                    }
+
+                    AmbientScene.RAINY_CHILL -> {
+                        drawRainyChillFallback(controller.rainyChill.timeSec, palette, tStr, alphaVis)
+                        drawRainyChillDrops(controller.rainyChill, palette, tStr, foreground = false, visibility = alphaVis)
+                    }
+
+                    AmbientScene.SUNLIT -> {
+                        drawSunlitFallback(palette, tStr, alphaVis)
+                        drawSunlitMotes(controller.sunlit, palette, tStr, foreground = false, visibility = alphaVis)
+                    }
+
+                    AmbientScene.EMBERS -> {
+                        drawEmbersFallback(controller.embers.timeSec, palette, tStr, alphaVis)
+                        drawEmbers(controller.embers, palette, tStr, foreground = false, visibility = alphaVis)
+                    }
+
+                    AmbientScene.SNOWFALL -> {
+                        drawSnowfallFallback(palette, tStr, alphaVis)
+                        drawSnowFlakes(controller.snowfall, palette, tStr, foreground = false, visibility = alphaVis)
+                    }
+
+                    AmbientScene.NONE, AmbientScene.AUTO -> Unit
                 }
+            }
 
-                AmbientScene.NEBULA -> {
-                    drawNebulaFallback(controller.elapsedSec, palette, vis)
-                    drawNebulaStars(controller.stars, controller.elapsedSec, palette, vis)
-                }
-
-                AmbientScene.RAINY_CHILL -> {
-                    drawRainyChillFallback(controller.rainyChill.timeSec, palette, vis)
-                    drawRainyChillDrops(controller.rainyChill, foreground = false, visibility = vis)
-                }
-
-                AmbientScene.SUNLIT -> {
-                    drawSunlitFallback(palette, vis)
-                    drawSunlitMotes(controller.sunlit, foreground = false, visibility = vis)
-                }
-
-                AmbientScene.EMBERS -> {
-                    drawEmbersFallback(controller.embers.timeSec, palette, vis)
-                    drawEmbers(controller.embers, foreground = false, visibility = vis)
-                }
-
-                AmbientScene.SNOWFALL -> {
-                    drawSnowfallFallback(palette, vis)
-                    drawSnowFlakes(controller.snowfall, foreground = false, visibility = vis)
-                }
-
-                AmbientScene.NONE -> Unit
+            if (activePrev != null) {
+                val p = crossfade.progress.coerceIn(0f, 1f)
+                drawOneFallbackBack(activePrev, vis * (1f - p))
+                drawOneFallbackBack(activeCurrent, vis * p)
+            } else {
+                drawOneFallbackBack(activeCurrent, vis)
             }
         }
     }
@@ -496,37 +673,69 @@ internal fun Modifier.ambientSceneFrontLayer(
     controller: AmbientSceneController,
     palette: AtmospherePalette,
     visibility: () -> Float,
+    crossfade: AmbientSceneCrossfade? = null,
+    tintStrength: () -> Float = { 1f },
 ): Modifier = composed {
-    if (scene == AmbientScene.NONE) return@composed this
+    val activeCurrent = crossfade?.current ?: scene
+    val activePrev = crossfade?.previous?.takeIf { crossfade.progress < 0.999f }
+    val hasAny =
+        (activeCurrent != AmbientScene.NONE && activeCurrent != AmbientScene.AUTO) ||
+            (activePrev != null && activePrev != AmbientScene.NONE && activePrev != AmbientScene.AUTO)
+    if (!hasAny) return@composed this
+
+    val windowRainShaderAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     drawBehind {
         @Suppress("UNUSED_VARIABLE")
         val tick = controller.frameClock
         val vis = visibility().coerceIn(0f, 1f)
         if (vis <= 0.01f) return@drawBehind
+        val tStr = tintStrength().coerceIn(0f, 1f)
 
-        when (scene) {
-            AmbientScene.STORM -> {
-                val storm = controller.storm
-                drawRainLayer(storm, foreground = true, visibility = vis)
-                drawRipples(storm, vis)
-                drawSplashes(storm, vis)
-                drawEdgeBeads(storm, vis)
-                drawBoltAndImpact(storm, palette.primary, vis)
-                drawSparks(storm, vis)
+        fun drawOneFront(target: AmbientScene, alphaVis: Float) {
+            if (alphaVis <= 0.01f) return
+            when (target) {
+                AmbientScene.STORM -> {
+                    val storm = controller.storm
+                    drawRainLayer(storm, foreground = true, visibility = alphaVis)
+                    drawRipples(storm, alphaVis)
+                    drawSplashes(storm, alphaVis)
+                    drawEdgeBeads(storm, alphaVis)
+                    drawBoltAndImpact(storm, palette.primary, tStr, alphaVis)
+                    drawSparks(storm, alphaVis)
+                }
+
+                AmbientScene.NEBULA -> drawNebulaForegroundMotes(controller.stars, controller.elapsedSec, alphaVis)
+
+                AmbientScene.AURORA -> drawAuroraForeground(controller.aurora, palette, tStr, alphaVis)
+
+                AmbientScene.WINDOW_RAIN ->
+                    drawWindowRainFront(
+                        sim = controller.windowRain,
+                        palette = palette,
+                        tintStrength = tStr,
+                        shaderActive = windowRainShaderAvailable,
+                        visibility = alphaVis,
+                    )
+
+                AmbientScene.RAINY_CHILL -> drawRainyChillFront(controller.rainyChill, palette, tStr, alphaVis)
+
+                AmbientScene.SUNLIT -> drawSunlitMotes(controller.sunlit, palette, tStr, foreground = true, visibility = alphaVis)
+
+                AmbientScene.EMBERS -> drawEmbers(controller.embers, palette, tStr, foreground = true, visibility = alphaVis)
+
+                AmbientScene.SNOWFALL -> drawSnowfallFront(controller.snowfall, palette, tStr, alphaVis)
+
+                AmbientScene.NONE, AmbientScene.AUTO -> Unit
             }
+        }
 
-            AmbientScene.NEBULA -> drawNebulaForegroundMotes(controller.stars, controller.elapsedSec, vis)
-
-            AmbientScene.RAINY_CHILL -> drawRainyChillFront(controller.rainyChill, vis)
-
-            AmbientScene.SUNLIT -> drawSunlitMotes(controller.sunlit, foreground = true, visibility = vis)
-
-            AmbientScene.EMBERS -> drawEmbers(controller.embers, foreground = true, visibility = vis)
-
-            AmbientScene.SNOWFALL -> drawSnowfallFront(controller.snowfall, vis)
-
-            AmbientScene.NONE -> Unit
+        if (activePrev != null) {
+            val p = crossfade.progress.coerceIn(0f, 1f)
+            drawOneFront(activePrev, vis * (1f - p))
+            drawOneFront(activeCurrent, vis * p)
+        } else {
+            drawOneFront(activeCurrent, vis)
         }
     }
 }
@@ -542,15 +751,18 @@ private fun DrawScope.drawStormShader(
     shader: RuntimeShader,
     paint: PlatformPaint,
     storm: StormSimulation,
-    primary: Color,
+    palette: AtmospherePalette,
+    tintStrength: Float,
     visibility: Float,
 ) {
     val flash = maxOf(storm.cloudFlash, storm.boltIntensity() * 0.92f).coerceIn(0f, 1f)
     shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
     shader.setFloatUniform("uTime", storm.timeSec)
-    shader.setFloatUniform("uPrimary", primary.red, primary.green, primary.blue)
+    shader.setFloatUniform("uPrimary", palette.primary.red, palette.primary.green, palette.primary.blue)
+    shader.setFloatUniform("uSecondary", palette.secondary.red, palette.secondary.green, palette.secondary.blue)
     shader.setFloatUniform("uFlash", flash)
     shader.setFloatUniform("uFlashPos", storm.cloudFlashX, storm.cloudFlashY)
+    shader.setFloatUniform("uTint", tintStrength.coerceIn(0f, 1f))
     shader.setFloatUniform("uVisibility", visibility)
     paint.shader = shader
     drawIntoCanvas { canvas ->
@@ -564,6 +776,7 @@ private fun DrawScope.drawNebulaShader(
     paint: PlatformPaint,
     time: Float,
     palette: AtmospherePalette,
+    tintStrength: Float,
     visibility: Float,
 ) {
     shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
@@ -571,6 +784,7 @@ private fun DrawScope.drawNebulaShader(
     shader.setFloatUniform("uPrimary", palette.primary.red, palette.primary.green, palette.primary.blue)
     shader.setFloatUniform("uSecondary", palette.secondary.red, palette.secondary.green, palette.secondary.blue)
     shader.setFloatUniform("uTertiary", palette.tertiary.red, palette.tertiary.green, palette.tertiary.blue)
+    shader.setFloatUniform("uTint", tintStrength.coerceIn(0f, 1f))
     shader.setFloatUniform("uVisibility", visibility)
     paint.shader = shader
     drawIntoCanvas { canvas ->
@@ -581,16 +795,18 @@ private fun DrawScope.drawNebulaShader(
 private fun DrawScope.drawStormFallback(
     storm: StormSimulation,
     primary: Color,
+    tintStrength: Float,
     visibility: Float,
 ) {
     val flash = maxOf(storm.cloudFlash, storm.boltIntensity() * 0.9f).coerceIn(0f, 1f)
     val drift = sin(storm.timeSec * 0.35f) * size.width * 0.08f
+    val flashTint = lerp(Color(0xFF7CC6FF), primary, 0.56f * tintStrength)
     drawRect(
         brush =
             Brush.radialGradient(
                 colors =
                     listOf(
-                        primary.copy(alpha = (0.14f + flash * 0.36f) * visibility),
+                        flashTint.copy(alpha = (0.14f + flash * 0.36f) * visibility),
                         Color(0xFF1A2538).copy(alpha = (0.28f + flash * 0.3f) * visibility),
                         Color.Transparent,
                     ),
@@ -603,13 +819,17 @@ private fun DrawScope.drawStormFallback(
 private fun DrawScope.drawNebulaFallback(
     time: Float,
     palette: AtmospherePalette,
+    tintStrength: Float,
     visibility: Float,
 ) {
     val angle = time * 0.22f
+    val c1 = lerp(Color(0xFF3D8FF5), palette.primary, tintStrength)
+    val c2 = lerp(Color(0xFF2ED1C7), palette.secondary, tintStrength)
+    val c3 = lerp(Color(0xFFDB618F), palette.tertiary, tintStrength)
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(palette.primary.copy(alpha = 0.42f * visibility), Color.Transparent),
+                colors = listOf(c1.copy(alpha = 0.42f * visibility), Color.Transparent),
                 center = Offset(size.width * (0.35f + 0.14f * cos(angle)), size.height * (0.3f + 0.1f * sin(angle))),
                 radius = size.maxDimension * 0.7f,
             ),
@@ -617,7 +837,7 @@ private fun DrawScope.drawNebulaFallback(
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(palette.secondary.copy(alpha = 0.34f * visibility), Color.Transparent),
+                colors = listOf(c2.copy(alpha = 0.34f * visibility), Color.Transparent),
                 center = Offset(size.width * (0.7f + 0.12f * sin(angle + 1.9f)), size.height * (0.55f + 0.1f * cos(angle))),
                 radius = size.maxDimension * 0.65f,
             ),
@@ -625,7 +845,7 @@ private fun DrawScope.drawNebulaFallback(
     drawRect(
         brush =
             Brush.radialGradient(
-                colors = listOf(palette.tertiary.copy(alpha = 0.28f * visibility), Color.Transparent),
+                colors = listOf(c3.copy(alpha = 0.28f * visibility), Color.Transparent),
                 center = Offset(size.width * (0.45f + 0.15f * cos(angle + 3.4f)), size.height * 0.78f),
                 radius = size.maxDimension * 0.6f,
             ),
@@ -636,6 +856,7 @@ private fun DrawScope.drawNebulaStars(
     stars: List<NebulaStar>,
     time: Float,
     palette: AtmospherePalette,
+    tintStrength: Float,
     visibility: Float,
 ) {
     for (star in stars) {
@@ -647,7 +868,7 @@ private fun DrawScope.drawNebulaStars(
                 0 -> Color(0xFFC4DCFF)
                 1 -> Color(0xFFFFF9F2)
                 2 -> Color(0xFFFFE0B2)
-                else -> palette.primary.copy(alpha = 0.90f)
+                else -> lerp(Color(0xFF9AC6FF), palette.primary, tintStrength).copy(alpha = 0.90f)
             }
         val radius = star.radiusScale * 1.0.dp.toPx()
         val alpha = (twinkle * (0.28f + star.magnitude * 0.68f) * visibility).coerceIn(0f, 1f)
@@ -793,6 +1014,7 @@ private fun DrawScope.drawEdgeBeads(storm: StormSimulation, visibility: Float) {
 private fun DrawScope.drawBoltAndImpact(
     storm: StormSimulation,
     primary: Color,
+    tintStrength: Float,
     visibility: Float,
 ) {
     val intensity = storm.boltIntensity() * visibility
@@ -800,7 +1022,7 @@ private fun DrawScope.drawBoltAndImpact(
     if (intensity <= 0.01f || reveal <= 0.01f) return
 
     val glowColor = Color(0xFF7CC6FF).copy(alpha = (0.40f * intensity).coerceIn(0f, 1f))
-    val midColor = primary.copy(alpha = (0.52f * intensity).coerceIn(0f, 1f))
+    val midColor = lerp(Color(0xFF7CC6FF), primary, 0.70f * tintStrength).copy(alpha = (0.52f * intensity).coerceIn(0f, 1f))
     val coreColor = Color.White.copy(alpha = (0.96f * intensity).coerceIn(0f, 1f))
 
     for (seg in storm.bolt.segments) {

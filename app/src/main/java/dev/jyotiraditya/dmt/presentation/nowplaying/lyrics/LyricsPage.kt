@@ -2,6 +2,11 @@ package dev.jyotiraditya.dmt.presentation.nowplaying.lyrics
 
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,18 +41,28 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
+import androidx.media3.ui.compose.state.rememberPlaybackSpeedState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
+import dev.jyotiraditya.dmt.domain.model.StanzaRange
 import dev.jyotiraditya.dmt.domain.model.TrackMoment
-import dev.jyotiraditya.dmt.domain.model.normalizeAbLoop
+import dev.jyotiraditya.dmt.domain.model.countLoopedVerses
+import dev.jyotiraditya.dmt.domain.model.effectiveLyricPositionMs
+import dev.jyotiraditya.dmt.domain.model.extendStanzaRange
+import dev.jyotiraditya.dmt.domain.model.formatLyricsOffsetMs
+import dev.jyotiraditya.dmt.domain.model.hasTranslationOrTransliteration
+import dev.jyotiraditya.dmt.domain.model.stanzaLoopForRange
+import dev.jyotiraditya.dmt.domain.model.steppedSpeed
 import dev.jyotiraditya.dmt.domain.model.trackMemoryKey
 import dev.jyotiraditya.dmt.presentation.nowplaying.LyricsSourceSheet
 import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingActions
 import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingUiState
 import dev.jyotiraditya.dmt.presentation.nowplaying.ShareCardSheet
 import dev.jyotiraditya.dmt.presentation.settings.LyricsMotionSheet
+import dev.jyotiraditya.dmt.presentation.settings.LyricsReadingModeSheet
 import dev.jyotiraditya.dmt.presentation.settings.label
 import dev.jyotiraditya.dmt.ui.components.DmtIcon
 import dev.jyotiraditya.dmt.ui.components.DmtSheet
@@ -74,6 +91,151 @@ private const val LEAD_MS = 80L
 internal fun hasWordSyncedLyrics(lyrics: Lyrics?): Boolean =
     lyrics?.lines?.any { it.words.isNotEmpty() } == true
 
+/** Shared stanza A→B loop + pitch-locked practice speed state used by both lyrics panes. */
+@Stable
+private class StanzaLoopController(
+    val active: Boolean,
+    val verseCount: Int,
+    val extending: Boolean,
+    val currentSpeed: Float,
+    val onStart: (Int) -> Unit,
+    val onExtend: (Int) -> Unit,
+    val onJumpToStart: () -> Unit,
+    val onPickSpeed: (Float) -> Unit,
+    val onClear: () -> Unit,
+)
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun rememberStanzaLoopController(
+    state: NowPlayingUiState,
+    player: Player,
+    actions: NowPlayingActions,
+    playPauseShowPlay: Boolean,
+    onResumePlayback: () -> Unit,
+    currentPositionMs: () -> Long,
+): StanzaLoopController {
+    val lyrics = state.lyrics.lyrics
+    val offsetMs = state.lyrics.offsetMs
+    val view = LocalView.current
+    val haptics = LocalHapticsEnabled.current
+    val speedState = rememberPlaybackSpeedState(player)
+    var stanzaRange by remember(state.nowPlayingId) { mutableStateOf<StanzaRange?>(null) }
+    var practiceSpeedTouched by remember(state.nowPlayingId) { mutableStateOf(false) }
+
+    val loopMatchesTrack = state.abLoop.isActive && state.abLoop.mediaId == state.nowPlayingId
+    LaunchedEffect(loopMatchesTrack) {
+        if (!loopMatchesTrack) stanzaRange = null
+    }
+
+    val verseCount =
+        remember(lyrics, state.abLoop, state.nowPlayingId, offsetMs, state.durationMs) {
+            if (lyrics != null && loopMatchesTrack) {
+                countLoopedVerses(
+                    lines = lyrics.lines,
+                    abLoop = state.abLoop,
+                    mediaId = state.nowPlayingId,
+                    offsetMs = offsetMs,
+                    durationMs = state.durationMs,
+                )
+            } else {
+                0
+            }
+        }
+
+    val startLoop: (Int) -> Unit = { index ->
+        if (lyrics != null && lyrics.synced) {
+            val loop =
+                stanzaLoopForRange(
+                    lines = lyrics.lines,
+                    startIndex = index,
+                    endIndex = index,
+                    mediaId = state.nowPlayingId,
+                    offsetMs = offsetMs,
+                    durationMs = state.durationMs,
+                )
+            if (loop != null) {
+                stanzaRange = StanzaRange(anchorIndex = index, startIndex = index, endIndex = index)
+                DmtHaptics.heavy(view, haptics)
+                actions.setAbLoop(loop)
+                actions.seekToMs(checkNotNull(loop.startMs))
+                if (playPauseShowPlay) onResumePlayback()
+            }
+        }
+    }
+
+    val jumpToStart: () -> Unit = {
+        val start = state.abLoop.startMs
+        if (start != null && loopMatchesTrack) {
+            actions.seekToMs(start)
+            if (playPauseShowPlay) onResumePlayback()
+        }
+    }
+
+    val extendLoop: (Int) -> Unit = { index ->
+        if (lyrics != null && lyrics.synced) {
+            val current = stanzaRange
+            if (current != null && current.startIndex == index && current.endIndex == index) {
+                DmtHaptics.tick(view, haptics)
+                jumpToStart()
+            } else {
+                val nextRange =
+                    extendStanzaRange(
+                        lines = lyrics.lines,
+                        current = current ?: StanzaRange(anchorIndex = index, startIndex = index, endIndex = index),
+                        tappedIndex = index,
+                    )
+                val loop =
+                    stanzaLoopForRange(
+                        lines = lyrics.lines,
+                        startIndex = nextRange.startIndex,
+                        endIndex = nextRange.endIndex,
+                        mediaId = state.nowPlayingId,
+                        offsetMs = offsetMs,
+                        durationMs = state.durationMs,
+                    )
+                if (loop != null) {
+                    stanzaRange = nextRange
+                    DmtHaptics.tick(view, haptics)
+                    actions.setAbLoop(loop)
+                    val loopStart = checkNotNull(loop.startMs)
+                    val loopEnd = checkNotNull(loop.endMs)
+                    if (currentPositionMs() !in loopStart until loopEnd) {
+                        actions.seekToMs(loopStart)
+                    }
+                }
+            }
+        }
+    }
+
+    val pickSpeed: (Float) -> Unit = { preset ->
+        practiceSpeedTouched = preset != 1.0f
+        actions.setPracticeSpeed(preset)
+    }
+
+    val clearLoop: () -> Unit = {
+        stanzaRange = null
+        actions.clearAbLoop()
+        if (practiceSpeedTouched || steppedSpeed(speedState.playbackSpeed) != 1.0f) {
+            actions.setPracticeSpeed(1.0f)
+            practiceSpeedTouched = false
+        }
+    }
+
+    val singleAnchor = stanzaRange != null && stanzaRange?.startIndex == stanzaRange?.endIndex
+    return StanzaLoopController(
+        active = loopMatchesTrack && lyrics != null,
+        verseCount = verseCount,
+        extending = singleAnchor,
+        currentSpeed = speedState.playbackSpeed,
+        onStart = startLoop,
+        onExtend = extendLoop,
+        onJumpToStart = jumpToStart,
+        onPickSpeed = pickSpeed,
+        onClear = clearLoop,
+    )
+}
+
 /** Shared source picker, verse action, and PNG share card sheets for lyrics stages. */
 @Composable
 private fun LyricsModals(
@@ -85,6 +247,7 @@ private fun LyricsModals(
     onDismissPickedLine: () -> Unit,
     sharingMoment: TrackMoment?,
     onShareMoment: (TrackMoment?) -> Unit,
+    onLoopLine: (Int) -> Unit = {},
 ) {
     val shown = state.lyrics
     val lyrics = shown.lyrics
@@ -99,15 +262,28 @@ private fun LyricsModals(
             sources = shown.sources,
             onPick = actions::pickLyricsSource,
             onDismiss = onDismissSource,
+            canLinkTranslation = state.track != null,
+            linkedTranslationName = shown.linkedTranslationName,
+            onLinkTranslation = actions::linkLyricsTranslation,
+            onUnlinkTranslation = actions::unlinkLyricsTranslation,
         )
     }
 
     pickedLine?.let { line ->
-        val loopable =
-            lyrics?.synced == true &&
-                line.startMs >= 0L &&
-                line.endMs > line.startMs &&
-                state.nowPlayingId != null
+        val lineIndex = lyrics?.lines?.indexOf(line)?.takeIf { it >= 0 }
+        val loopCandidate =
+            if (lyrics?.synced == true && lineIndex != null) {
+                stanzaLoopForRange(
+                    lines = lyrics.lines,
+                    startIndex = lineIndex,
+                    endIndex = lineIndex,
+                    mediaId = state.nowPlayingId,
+                    offsetMs = shown.offsetMs,
+                    durationMs = state.durationMs,
+                )
+            } else {
+                null
+            }
         VerseActionSheet(
             line = line,
             synced = lyrics?.synced == true,
@@ -138,19 +314,8 @@ private fun LyricsModals(
                 )
             },
             onLoop =
-                if (loopable) {
-                    {
-                        DmtHaptics.click(view, haptics)
-                        actions.setAbLoop(
-                            normalizeAbLoop(
-                                mediaId = state.nowPlayingId,
-                                startMs = line.startMs,
-                                endMs = line.endMs,
-                                durationMs = state.durationMs,
-                            ),
-                        )
-                        actions.seekToMs(line.startMs)
-                    }
+                if (loopCandidate != null && lineIndex != null) {
+                    { onLoopLine(lineIndex) }
                 } else {
                     null
                 },
@@ -196,6 +361,8 @@ internal fun EmbeddedLyricsStage(
 
     var pickingSource by rememberSaveable { mutableStateOf(false) }
     var pickingMotion by rememberSaveable { mutableStateOf(false) }
+    var pickingReadingMode by rememberSaveable { mutableStateOf(false) }
+    var tuningOffset by rememberSaveable(state.nowPlayingId) { mutableStateOf(false) }
     var captureMode by rememberSaveable { mutableStateOf(false) }
     var pickedLine by remember { mutableStateOf<LyricLine?>(null) }
     var sharingMoment by remember { mutableStateOf<TrackMoment?>(null) }
@@ -204,6 +371,15 @@ internal fun EmbeddedLyricsStage(
         remember(state.moments) {
             state.moments.filter { it.isVerse }.mapTo(HashSet()) { it.quote.trim().lowercase() }
         }
+    val stanzaController =
+        rememberStanzaLoopController(
+            state = state,
+            player = player,
+            actions = actions,
+            playPauseShowPlay = playPause.showPlay,
+            onResumePlayback = { playPause.onClick() },
+            currentPositionMs = { progress.currentPositionMs },
+        )
 
     LyricsModals(
         state = state,
@@ -214,6 +390,7 @@ internal fun EmbeddedLyricsStage(
         onDismissPickedLine = { pickedLine = null },
         sharingMoment = sharingMoment,
         onShareMoment = { sharingMoment = it },
+        onLoopLine = stanzaController.onStart,
     )
 
     if (pickingMotion) {
@@ -224,11 +401,20 @@ internal fun EmbeddedLyricsStage(
         )
     }
 
+    if (pickingReadingMode) {
+        LyricsReadingModeSheet(
+            current = settings.lyricsReadingMode,
+            onPick = { mode -> actions.updateSettings { it.copy(lyricsReadingMode = mode) } },
+            onDismiss = { pickingReadingMode = false },
+        )
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         val activeSource = shown.showingFrom ?: shown.source
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = Margin, vertical = 6.dp),
@@ -288,8 +474,41 @@ internal fun EmbeddedLyricsStage(
                             .padding(6.dp),
                 )
             }
+            if (lyrics?.synced == true && state.track != null) {
+                val syncActive = tuningOffset || shown.offsetMs != 0L
+                val syncLabel =
+                    if (shown.offsetMs != 0L) {
+                        formatLyricsOffsetMs(shown.offsetMs)
+                    } else {
+                        stringResource(R.string.lyrics_sync_chip)
+                    }
+                WordToggle(
+                    label = syncLabel,
+                    on = syncActive,
+                    onClick = {
+                        DmtHaptics.tick(view, haptics)
+                        tuningOffset = !tuningOffset
+                    },
+                    ink = if (syncActive) coverPalette.highlight else ink,
+                    field = field,
+                )
+            }
             Spacer(modifier = Modifier.weight(1f))
-            if (lyrics?.lines?.any { it.transliteration != null } == true) {
+            if (lyrics?.hasTranslationOrTransliteration() == true || shown.linkedTranslationName != null) {
+                WordToggle(
+                    label = stringResource(settings.lyricsReadingMode.label),
+                    on = settings.lyricsReadingMode != LyricsReadingMode.ORIGINAL,
+                    onClick = {
+                        DmtHaptics.tick(view, haptics)
+                        pickingReadingMode = true
+                    },
+                    ink = ink,
+                    field = field,
+                )
+            }
+            if (lyrics?.lines?.any { it.transliteration != null } == true &&
+                settings.lyricsReadingMode != LyricsReadingMode.ROMANIZED_TRANSLATION
+            ) {
                 WordToggle(
                     label = stringResource(R.string.lyrics_romanized),
                     on = settings.romanizedLyrics,
@@ -329,6 +548,40 @@ internal fun EmbeddedLyricsStage(
                 }
             }
         }
+        AnimatedVisibility(
+            visible = tuningOffset && lyrics?.synced == true && state.track != null,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            LyricsOffsetBar(
+                offsetMs = shown.offsetMs,
+                accent = coverPalette.highlight,
+                ink = ink,
+                field = field,
+                onNudge = actions::nudgeLyricsOffset,
+                onReset = actions::resetLyricsOffset,
+                modifier = Modifier.padding(horizontal = Margin, vertical = 6.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = stanzaController.active,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            LyricsPracticeBar(
+                abLoop = state.abLoop,
+                verseCount = stanzaController.verseCount,
+                extending = stanzaController.extending,
+                currentSpeed = stanzaController.currentSpeed,
+                accent = coverPalette.highlight,
+                ink = ink,
+                field = field,
+                onJumpToStart = stanzaController.onJumpToStart,
+                onPickSpeed = stanzaController.onPickSpeed,
+                onClear = stanzaController.onClear,
+                modifier = Modifier.padding(horizontal = Margin, vertical = 6.dp),
+            )
+        }
         Box(
             modifier =
                 Modifier.fillMaxWidth()
@@ -339,19 +592,36 @@ internal fun EmbeddedLyricsStage(
         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = Margin)) {
             if (lyrics != null) {
                 val effectiveMotion =
-                    resolveEffectiveLyricsMotion(settings.lyricsMotion, settings.ambientScene)
+                    resolveEffectiveLyricsMotion(
+                        settings.lyricsMotion,
+                        LocalResolvedAmbientScene.current ?: settings.ambientScene,
+                    )
                 val energy =
                     remember(state.waveform, state.durationMs, progress) {
                         { trackEnergyAt(state.waveform, progress.currentPositionMs, state.durationMs) }
                     }
+                val effectivePosition =
+                    remember(progress, shown.offsetMs) {
+                        derivedStateOf {
+                            effectiveLyricPositionMs(
+                                playbackMs = progress.currentPositionMs,
+                                offsetMs = shown.offsetMs,
+                                leadMs = LEAD_MS,
+                            )
+                        }
+                    }
                 LyricsView(
                     lyrics = lyrics,
                     trackId = state.nowPlayingId,
-                    position =
-                        remember(progress) {
-                            derivedStateOf { progress.currentPositionMs + LEAD_MS }
-                        },
+                    position = effectivePosition,
                     durationMs = state.durationMs,
+                    offsetMs = shown.offsetMs,
+                    abLoop = state.abLoop,
+                    mediaId = state.nowPlayingId,
+                    stanzaLoopActive = stanzaController.active,
+                    onStartStanzaLoop = stanzaController.onStart,
+                    onExtendStanzaLoop = stanzaController.onExtend,
+                    readingMode = settings.lyricsReadingMode,
                     romanized = settings.romanizedLyrics,
                     colors = colors,
                     captureMode = captureMode,
@@ -400,6 +670,8 @@ internal fun LyricsPage(state: NowPlayingUiState, player: Player, actions: NowPl
 
     var pickingSource by rememberSaveable { mutableStateOf(false) }
     var pickingMotion by rememberSaveable { mutableStateOf(false) }
+    var pickingReadingMode by rememberSaveable { mutableStateOf(false) }
+    var tuningOffset by rememberSaveable(state.nowPlayingId) { mutableStateOf(false) }
     var captureMode by rememberSaveable { mutableStateOf(false) }
     var pickedLine by remember { mutableStateOf<LyricLine?>(null) }
     var sharingMoment by remember { mutableStateOf<TrackMoment?>(null) }
@@ -408,6 +680,15 @@ internal fun LyricsPage(state: NowPlayingUiState, player: Player, actions: NowPl
         remember(state.moments) {
             state.moments.filter { it.isVerse }.mapTo(HashSet()) { it.quote.trim().lowercase() }
         }
+    val stanzaController =
+        rememberStanzaLoopController(
+            state = state,
+            player = player,
+            actions = actions,
+            playPauseShowPlay = playPause.showPlay,
+            onResumePlayback = { playPause.onClick() },
+            currentPositionMs = { progress.currentPositionMs },
+        )
 
     LyricsModals(
         state = state,
@@ -418,6 +699,7 @@ internal fun LyricsPage(state: NowPlayingUiState, player: Player, actions: NowPl
         onDismissPickedLine = { pickedLine = null },
         sharingMoment = sharingMoment,
         onShareMoment = { sharingMoment = it },
+        onLoopLine = stanzaController.onStart,
     )
 
     if (pickingMotion) {
@@ -428,23 +710,48 @@ internal fun LyricsPage(state: NowPlayingUiState, player: Player, actions: NowPl
         )
     }
 
+    if (pickingReadingMode) {
+        LyricsReadingModeSheet(
+            current = settings.lyricsReadingMode,
+            onPick = { mode -> actions.updateSettings { it.copy(lyricsReadingMode = mode) } },
+            onDismiss = { pickingReadingMode = false },
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = Margin)) {
         Box(modifier = Modifier.weight(1f).revealsControls(controls)) {
             if (lyrics != null) {
                 val effectiveMotion =
-                    resolveEffectiveLyricsMotion(settings.lyricsMotion, settings.ambientScene)
+                    resolveEffectiveLyricsMotion(
+                        settings.lyricsMotion,
+                        LocalResolvedAmbientScene.current ?: settings.ambientScene,
+                    )
                 val energy =
                     remember(state.waveform, state.durationMs, progress) {
                         { trackEnergyAt(state.waveform, progress.currentPositionMs, state.durationMs) }
                     }
+                val effectivePosition =
+                    remember(progress, shown.offsetMs) {
+                        derivedStateOf {
+                            effectiveLyricPositionMs(
+                                playbackMs = progress.currentPositionMs,
+                                offsetMs = shown.offsetMs,
+                                leadMs = LEAD_MS,
+                            )
+                        }
+                    }
                 LyricsView(
                     lyrics = lyrics,
                     trackId = state.nowPlayingId,
-                    position =
-                        remember(progress) {
-                            derivedStateOf { progress.currentPositionMs + LEAD_MS }
-                        },
+                    position = effectivePosition,
                     durationMs = state.durationMs,
+                    offsetMs = shown.offsetMs,
+                    abLoop = state.abLoop,
+                    mediaId = state.nowPlayingId,
+                    stanzaLoopActive = stanzaController.active,
+                    onStartStanzaLoop = stanzaController.onStart,
+                    onExtendStanzaLoop = stanzaController.onExtend,
+                    readingMode = settings.lyricsReadingMode,
                     romanized = settings.romanizedLyrics,
                     colors = colors,
                     captureMode = captureMode,
@@ -462,22 +769,56 @@ internal fun LyricsPage(state: NowPlayingUiState, player: Player, actions: NowPl
                     energy = energy,
                     modifier = Modifier.fillMaxSize(),
                 )
-                LyricsControls(
-                    durationMs = state.durationMs,
-                    player = player,
-                    controls = controls,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-                )
-            } else {
-                val title =
-                    if (shown.fetching) R.string.lyrics_fetching else R.string.lyrics_none_title
-                EmptyState(
-                    title = stringResource(title),
-                    body = stringResource(R.string.lyrics_none_body),
-                    ink = NightInk,
-                )
-            }
-        }
+        LyricsControls(
+            durationMs = state.durationMs,
+            player = player,
+            controls = controls,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+        )
+    } else {
+        val title =
+            if (shown.fetching) R.string.lyrics_fetching else R.string.lyrics_none_title
+        EmptyState(
+            title = stringResource(title),
+            body = stringResource(R.string.lyrics_none_body),
+            ink = NightInk,
+        )
+    }
+}
+AnimatedVisibility(
+    visible = stanzaController.active,
+    enter = expandVertically() + fadeIn(),
+    exit = shrinkVertically() + fadeOut(),
+) {
+    LyricsPracticeBar(
+        abLoop = state.abLoop,
+        verseCount = stanzaController.verseCount,
+        extending = stanzaController.extending,
+        currentSpeed = stanzaController.currentSpeed,
+        accent = coverPalette.highlight,
+        ink = NightInk,
+        field = Night,
+        onJumpToStart = stanzaController.onJumpToStart,
+        onPickSpeed = stanzaController.onPickSpeed,
+        onClear = stanzaController.onClear,
+        modifier = Modifier.padding(vertical = 6.dp),
+    )
+}
+AnimatedVisibility(
+    visible = tuningOffset && lyrics?.synced == true && state.track != null,
+    enter = expandVertically() + fadeIn(),
+    exit = shrinkVertically() + fadeOut(),
+) {
+    LyricsOffsetBar(
+        offsetMs = shown.offsetMs,
+        accent = coverPalette.highlight,
+        ink = NightInk,
+        field = Night,
+        onNudge = actions::nudgeLyricsOffset,
+        onReset = actions::resetLyricsOffset,
+        modifier = Modifier.padding(vertical = 6.dp),
+    )
+}
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -517,7 +858,39 @@ internal fun LyricsPage(state: NowPlayingUiState, player: Player, actions: NowPl
                     field = Night,
                 )
             }
-            if (lyrics?.lines?.any { it.transliteration != null } == true) {
+            if (lyrics?.synced == true && state.track != null) {
+                val syncLabel =
+                    if (shown.offsetMs != 0L) {
+                        formatLyricsOffsetMs(shown.offsetMs)
+                    } else {
+                        stringResource(R.string.lyrics_sync_chip)
+                    }
+                WordToggle(
+                    label = syncLabel,
+                    on = tuningOffset || shown.offsetMs != 0L,
+                    onClick = {
+                        DmtHaptics.tick(view, haptics)
+                        tuningOffset = !tuningOffset
+                    },
+                    ink = NightInk,
+                    field = Night,
+                )
+            }
+            if (lyrics?.hasTranslationOrTransliteration() == true || shown.linkedTranslationName != null) {
+                WordToggle(
+                    label = stringResource(settings.lyricsReadingMode.label),
+                    on = settings.lyricsReadingMode != LyricsReadingMode.ORIGINAL,
+                    onClick = {
+                        DmtHaptics.tick(view, haptics)
+                        pickingReadingMode = true
+                    },
+                    ink = NightInk,
+                    field = Night,
+                )
+            }
+            if (lyrics?.lines?.any { it.transliteration != null } == true &&
+                settings.lyricsReadingMode != LyricsReadingMode.ROMANIZED_TRANSLATION
+            ) {
                 WordToggle(
                     label = stringResource(R.string.lyrics_romanized),
                     on = settings.romanizedLyrics,

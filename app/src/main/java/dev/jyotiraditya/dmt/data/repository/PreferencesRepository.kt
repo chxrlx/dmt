@@ -9,6 +9,7 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_ACCENT
 import dev.jyotiraditya.dmt.data.source.local.KEY_ACTIVE_SOURCE
 import dev.jyotiraditya.dmt.data.source.local.KEY_ALBUM_MODE
 import dev.jyotiraditya.dmt.data.source.local.KEY_AMBIENT_SCENE
+import dev.jyotiraditya.dmt.data.source.local.KEY_AMBIENT_SCENE_TINT
 import dev.jyotiraditya.dmt.data.source.local.KEY_ANIMATED_ART
 import dev.jyotiraditya.dmt.data.source.local.KEY_COMPLETED_ALBUMS
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_DOUBLE_TAP_SEEK
@@ -28,7 +29,10 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_LAST_SCAN_TRACKS
 import dev.jyotiraditya.dmt.data.source.local.KEY_LIBRARY_GENERATION
 import dev.jyotiraditya.dmt.data.source.local.KEY_LIBRARY_SORT
 import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_MOTION
+import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_READING_MODE
 import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_SOURCE
+import dev.jyotiraditya.dmt.data.source.local.KEY_MINI_LIVE_LYRICS
+import dev.jyotiraditya.dmt.data.source.local.KEY_MINI_SWIPE_SKIP
 import dev.jyotiraditya.dmt.data.source.local.KEY_NORMALIZE
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_AUTO_SAVE
@@ -44,9 +48,12 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_SLEEP_CUSTOM_MINUTES
 import dev.jyotiraditya.dmt.data.source.local.KEY_SLEEP_FINISH_SONG
 import dev.jyotiraditya.dmt.data.source.local.KEY_SOURCES
 import dev.jyotiraditya.dmt.data.source.local.KEY_SPEED
+import dev.jyotiraditya.dmt.data.source.local.KEY_STAGE_KEEP_SCREEN_ON
+import dev.jyotiraditya.dmt.data.source.local.KEY_STAGE_SHOW_CLOCK
 import dev.jyotiraditya.dmt.data.source.local.KEY_STAT_TOTAL
 import dev.jyotiraditya.dmt.data.source.local.KEY_STOP_ON_DISMISS
 import dev.jyotiraditya.dmt.data.source.local.KEY_UI_STYLE
+import dev.jyotiraditya.dmt.data.source.local.KEY_VISUALIZER_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_WAVEFORM_SEEK_BAR
 import dev.jyotiraditya.dmt.data.source.local.decoded
 import dev.jyotiraditya.dmt.data.source.local.dmtStore
@@ -69,11 +76,13 @@ import dev.jyotiraditya.dmt.domain.model.LastSession
 import dev.jyotiraditya.dmt.domain.model.LibraryScan
 import dev.jyotiraditya.dmt.domain.model.LibrarySort
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.OutputAudioPrefs
 import dev.jyotiraditya.dmt.domain.model.OutputDeviceProfile
 import dev.jyotiraditya.dmt.domain.model.PlayerLayout
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
+import dev.jyotiraditya.dmt.domain.model.VisualizerStyle
 import dev.jyotiraditya.dmt.domain.model.mergeAlbumCompletion
 import dev.jyotiraditya.dmt.domain.model.normalizeHomeOrder
 import dev.jyotiraditya.dmt.domain.model.steppedSpeed
@@ -275,6 +284,8 @@ internal fun Preferences.toSettings(): DmtSettings = DmtSettings(
     coverLongPress = safeGet(KEY_COVER_LONG_PRESS).toEnum(CoverLongPressAction.LYRICS),
     playerStyle = safeGet(KEY_PLAYER_STYLE).toEnum(PlayerStyle.CLASSIC),
     ambientScene = safeGet(KEY_AMBIENT_SCENE).toEnum(AmbientScene.NONE),
+    ambientSceneTint = safeGet(KEY_AMBIENT_SCENE_TINT) ?: true,
+    visualizerStyle = safeGet(KEY_VISUALIZER_STYLE).toEnum(VisualizerStyle.AUTO),
     waveformSeekBar = safeGet(KEY_WAVEFORM_SEEK_BAR) ?: true,
     albumMode = safeGet(KEY_ALBUM_MODE) ?: false,
     outputProfilesEnabled = safeGet(KEY_OUTPUT_PROFILES_ENABLED) ?: true,
@@ -283,6 +294,11 @@ internal fun Preferences.toSettings(): DmtSettings = DmtSettings(
     uiStyle = safeGet(KEY_UI_STYLE).toEnum(AppUiStyle.EDITORIAL),
     playerLayout = safeGet(KEY_PLAYER_LAYOUT).toEnum(PlayerLayout.MODULAR),
     lyricsMotion = safeGet(KEY_LYRICS_MOTION).toEnum(LyricsMotionStyle.KINETIC_BOUNCE),
+    lyricsReadingMode = safeGet(KEY_LYRICS_READING_MODE).toEnum(LyricsReadingMode.BILINGUAL),
+    miniSwipeSkip = safeGet(KEY_MINI_SWIPE_SKIP) ?: true,
+    miniLiveLyrics = safeGet(KEY_MINI_LIVE_LYRICS) ?: true,
+    stageKeepScreenOn = safeGet(KEY_STAGE_KEEP_SCREEN_ON) ?: true,
+    stageShowClock = safeGet(KEY_STAGE_SHOW_CLOCK) ?: true,
 )
 
 internal fun MutablePreferences.write(settings: DmtSettings) {
@@ -311,6 +327,8 @@ internal fun MutablePreferences.write(settings: DmtSettings) {
     this[KEY_COVER_LONG_PRESS] = settings.coverLongPress.name
     this[KEY_PLAYER_STYLE] = settings.playerStyle.name
     this[KEY_AMBIENT_SCENE] = settings.ambientScene.name
+    this[KEY_AMBIENT_SCENE_TINT] = settings.ambientSceneTint
+    this[KEY_VISUALIZER_STYLE] = settings.visualizerStyle.name
     this[KEY_WAVEFORM_SEEK_BAR] = settings.waveformSeekBar
     this[KEY_ALBUM_MODE] = settings.albumMode
     this[KEY_OUTPUT_PROFILES_ENABLED] = settings.outputProfilesEnabled
@@ -319,6 +337,11 @@ internal fun MutablePreferences.write(settings: DmtSettings) {
     this[KEY_UI_STYLE] = settings.uiStyle.name
     this[KEY_PLAYER_LAYOUT] = settings.playerLayout.name
     this[KEY_LYRICS_MOTION] = settings.lyricsMotion.name
+    this[KEY_LYRICS_READING_MODE] = settings.lyricsReadingMode.name
+    this[KEY_MINI_SWIPE_SKIP] = settings.miniSwipeSkip
+    this[KEY_MINI_LIVE_LYRICS] = settings.miniLiveLyrics
+    this[KEY_STAGE_KEEP_SCREEN_ON] = settings.stageKeepScreenOn
+    this[KEY_STAGE_SHOW_CLOCK] = settings.stageShowClock
 }
 
 private fun String?.toHomeOrder(): List<HomeSection> {

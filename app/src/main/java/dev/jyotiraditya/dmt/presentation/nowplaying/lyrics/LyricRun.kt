@@ -1,12 +1,20 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying.lyrics
 
-import androidx.compose.ui.text.intl.Locale
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
 import dev.jyotiraditya.lyrics.LyricLine
 import dev.jyotiraditya.lyrics.LyricWord
 import dev.jyotiraditya.lyrics.TimedText
+import java.util.Locale as JavaLocale
 
 /** A stretch of a line sung by the lead or the backing vocals, with its words' timing. */
 internal data class LyricRun(val background: Boolean, val text: String, val words: List<LyricWord>)
+
+/** Resolved primary runs, optional reading line, and stylized translation subtitles for [LyricLine]. */
+internal data class ResolvedLyricDisplay(
+    val mainRuns: List<LyricRun>,
+    val readingRun: LyricRun?,
+    val translationTexts: List<String>,
+)
 
 /** The line split into lead and backing runs, each word's offsets made relative to its run. */
 internal fun buildRuns(line: LyricLine): List<LyricRun> {
@@ -64,47 +72,141 @@ internal fun buildRuns(line: LyricLine): List<LyricRun> {
     return runs
 }
 
-/** The reading and translations shown under the line, leaving out ones that repeat it. */
-internal fun secondaryRunsFor(line: LyricLine, runs: List<LyricRun>): List<LyricRun> = buildList {
-    line.transliteration?.let { translit ->
-        add(
-            LyricRun(
-                background = true,
-                text = translit.text,
-                words = translit.words,
-            ),
-        )
-    }
+/** Resolves main runs, optional secondary reading, and translation subtitles under [mode]. */
+internal fun resolveLyricDisplay(
+    line: LyricLine,
+    mode: LyricsReadingMode,
+    romanizedFallback: Boolean,
+    deviceLang: String? = null,
+): ResolvedLyricDisplay {
+    val preferredTranslations = preferredTranslationTexts(line, deviceLang)
+    val preferredFirst = line.translation.preferredTranslation(deviceLang).firstOrNull()
+    val originalRuns = buildRuns(line)
 
-    val translations = line.translation.preferredTranslation()
-    val originals =
-        if (runs.size == translations.size) {
-            runs.map { it.text }
-        } else {
-            null
+    return when (mode) {
+        LyricsReadingMode.ORIGINAL -> {
+            if (romanizedFallback && line.transliteration != null) {
+                val romLine = line.romanized()
+                ResolvedLyricDisplay(
+                    mainRuns = buildRuns(romLine),
+                    readingRun =
+                        romLine.transliteration?.let {
+                            LyricRun(background = true, text = it.text, words = it.words)
+                        },
+                    translationTexts = emptyList(),
+                )
+            } else {
+                ResolvedLyricDisplay(
+                    mainRuns = originalRuns,
+                    readingRun =
+                        line.transliteration?.let {
+                            LyricRun(background = true, text = it.text, words = it.words)
+                        },
+                    translationTexts = emptyList(),
+                )
+            }
         }
 
-    translations.forEachIndexed { i, segment ->
-        val original = originals?.get(i) ?: line.text
-        if (!segment.text.equals(original, ignoreCase = true)) {
-            add(
-                LyricRun(
-                    background = true,
-                    text = segment.text,
-                    words = segment.words,
-                ),
+        LyricsReadingMode.BILINGUAL -> {
+            if (romanizedFallback && line.transliteration != null) {
+                val romLine = line.romanized()
+                ResolvedLyricDisplay(
+                    mainRuns = buildRuns(romLine),
+                    readingRun =
+                        romLine.transliteration?.let {
+                            LyricRun(background = true, text = it.text, words = it.words)
+                        },
+                    translationTexts = preferredTranslations,
+                )
+            } else {
+                ResolvedLyricDisplay(
+                    mainRuns = originalRuns,
+                    readingRun =
+                        line.transliteration?.let {
+                            LyricRun(background = true, text = it.text, words = it.words)
+                        },
+                    translationTexts = preferredTranslations,
+                )
+            }
+        }
+
+        LyricsReadingMode.TRANSLATION_ONLY -> {
+            val main =
+                when {
+                    preferredFirst != null && preferredFirst.text.isNotBlank() ->
+                        listOf(
+                            LyricRun(
+                                background = false,
+                                text = preferredFirst.text,
+                                words = preferredFirst.words,
+                            ),
+                        )
+
+                    romanizedFallback && line.transliteration != null -> buildRuns(line.romanized())
+
+                    else -> originalRuns
+                }
+            ResolvedLyricDisplay(
+                mainRuns = main,
+                readingRun = null,
+                translationTexts = emptyList(),
+            )
+        }
+
+        LyricsReadingMode.ROMANIZED_TRANSLATION -> {
+            val translit = line.transliteration
+            val main =
+                when {
+                    translit != null && translit.text.isNotBlank() ->
+                        listOf(
+                            LyricRun(
+                                background = false,
+                                text = translit.text,
+                                words = translit.words,
+                            ),
+                        )
+
+                    else -> originalRuns
+                }
+            ResolvedLyricDisplay(
+                mainRuns = main,
+                readingRun = null,
+                translationTexts = preferredTranslations,
             )
         }
     }
 }
 
+/** Single joined translation string for compact inline lyric previews, or null when absent. */
+internal fun preferredTranslationText(
+    line: LyricLine,
+    deviceLang: String? = null,
+): String? =
+    preferredTranslationTexts(line, deviceLang)
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" ")
+
+private fun preferredTranslationTexts(
+    line: LyricLine,
+    deviceLang: String? = null,
+): List<String> {
+    val translations = line.translation.preferredTranslation(deviceLang)
+    if (translations.isEmpty()) return emptyList()
+    val runs = buildRuns(line)
+    val originals = if (runs.size == translations.size) runs.map { it.text } else null
+    return translations.mapIndexedNotNull { i, segment ->
+        val original = originals?.get(i) ?: line.text
+        segment.text.trim().takeIf { it.isNotEmpty() && !it.equals(original, ignoreCase = true) }
+    }
+}
+
 /** One translation in the device's language, else English, when several languages are given. */
-private fun List<TimedText>.preferredTranslation(): List<TimedText> {
+private fun List<TimedText>.preferredTranslation(deviceLang: String? = null): List<TimedText> {
     val distinctLangs = mapNotNull { it.lang }.distinct()
     if (distinctLangs.size <= 1) return this
 
-    val deviceLang = Locale.current.language
-    val match = firstOrNull { it.lang == deviceLang } ?: firstOrNull { it.lang == "en" } ?: first()
+    val lang = deviceLang ?: JavaLocale.getDefault().language
+    val match = firstOrNull { it.lang == lang } ?: firstOrNull { it.lang == "en" } ?: first()
 
     return listOf(match)
 }

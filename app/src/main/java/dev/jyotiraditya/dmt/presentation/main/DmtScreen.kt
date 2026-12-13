@@ -33,9 +33,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -123,6 +126,10 @@ fun DmtScreen(
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val showing = player != null && playing.nowPlayingId != null
+    var stageMode by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showing, expanded) {
+        if (!showing || !expanded) stageMode = false
+    }
     val peek = if (showing) MiniPlayerHeight + navBottom else 0.dp
     LaunchedEffect(showing) {
         if (showing && sheet.currentValue == SheetValue.Hidden) sheet.partialExpand()
@@ -168,6 +175,8 @@ fun DmtScreen(
                                         expand(false)
                                     }
                                 },
+                                stageMode = stageMode,
+                                onStageModeChange = { stageMode = it },
                             )
                         }
                     }
@@ -178,7 +187,7 @@ fun DmtScreen(
                 sheetContainerColor = Color.Transparent,
                 sheetShadowElevation = 0.dp,
                 sheetDragHandle = null,
-                sheetSwipeEnabled = showing,
+                sheetSwipeEnabled = showing && !stageMode,
                 containerColor = Ground,
             ) { sheetPadding ->
                 MaterialTheme(
@@ -254,7 +263,8 @@ fun DmtScreen(
     }
 
     BackHandler(enabled = !expanded && !navigator.nested && navigator.canGoBack) { route.back() }
-    OverlayBackHandler(enabled = expanded) { expand(false) }
+    OverlayBackHandler(enabled = expanded && !stageMode) { expand(false) }
+    OverlayBackHandler(enabled = stageMode) { stageMode = false }
 }
 
 /** The screen shown in each place, every place keeping its screens while another is shown. */

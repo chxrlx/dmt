@@ -328,6 +328,8 @@
     <string name="settings_haptics_hint">Crisp tactile feedback on controls and gestures</string>
     <string name="settings_cover_swipe">Swipe cover to skip</string>
     <string name="settings_cover_swipe_hint">Swipe left or right on the cover for next or previous track</string>
+    <string name="settings_mini_swipe">Swipe mini player to skip</string>
+    <string name="settings_mini_swipe_hint">Swipe left or right on the collapsed bar for next or previous track</string>
     <string name="settings_cover_double_tap">Double-tap cover to seek</string>
     <string name="settings_cover_double_tap_hint">Double-tap the left or right side of the cover to jump 10 seconds</string>
     <string name="settings_cover_long_press">Hold cover</string>
@@ -356,6 +358,19 @@
     <string name="lyrics_focus_exit">Duo</string>
     <string name="lyrics_preview_interlude">• • •</string>
     <string name="settings_ambient_scene">Ambient scene</string>
+    <string name="ambient_scene_tint">Tint scenes with cover color</string>
+    <string name="ambient_scene_tint_hint">Harmonize lighting, fog, bokeh and particles with the active album palette</string>
+    <string name="settings_visualizer">Hi-Fi visualizer</string>
+    <string name="visualizer_auto">Automatic by layout</string>
+    <string name="visualizer_auto_hint">VU bars on Modular, tape scope on Morphing, bass halo on Dual Plane and Classic</string>
+    <string name="visualizer_vu_bars">Studio VU spectrum</string>
+    <string name="visualizer_vu_bars_hint">24-band Hi-Fi spectrum analyzer with gravity peak-hold ticks</string>
+    <string name="visualizer_tape_scope">Analog tape oscilloscope</string>
+    <string name="visualizer_tape_scope_hint">Continuous luminous waveform trace gliding across the player</string>
+    <string name="visualizer_bass_halo">Sub-bass cover halo</string>
+    <string name="visualizer_bass_halo_hint">Organic harmonic rings behind the artwork breathing with low frequencies</string>
+    <string name="visualizer_off">Off</string>
+    <string name="visualizer_off_hint">No audio visualizer in the player</string>
     <string name="settings_lyrics_motion">Lyrics animation</string>
     <string name="lyrics_motion_kinetic_bounce">Opening Impulse</string>
     <string name="lyrics_motion_kinetic_bounce_hint">Each sung word lifts with elastic spring pop and highlights reactive to the song’s energy.</string>
@@ -371,6 +386,8 @@
     <string name="lyrics_motion_classic_hint">Original clean horizontal word sweep with no extra motion.</string>
     <string name="settings_waveform_seekbar">Waveform seek bar</string>
     <string name="settings_waveform_seekbar_hint">Show the real acoustic silhouette for local tracks</string>
+    <string name="settings_mini_live_lyrics">Live lyrics in mini player</string>
+    <string name="settings_mini_live_lyrics_hint">Show the active synced lyric line beneath the title while browsing</string>
     <string name="settings_language">Language</string>
     <string name="language_system">System default</string>
     <string name="language_system_hint">Follows your device’s language</string>
@@ -421,10 +438,16 @@
     <!-- Ambient scene -->
     <string name="ambient_scene_none">None</string>
     <string name="ambient_scene_none_hint">No weather or cosmic effects over the player</string>
+    <string name="ambient_scene_auto">Chameleon (Auto)</string>
+    <string name="ambient_scene_auto_hint">Adapts scene and intensity to the cover palette, track energy and time of day</string>
     <string name="ambient_scene_storm">Thunderstorm</string>
     <string name="ambient_scene_storm_hint">Rain colliding with the UI, clouds and lightning sparks</string>
     <string name="ambient_scene_nebula">Cosmic nebula</string>
     <string name="ambient_scene_nebula_hint">Ionized clouds tinted by the cover with twinkling stars</string>
+    <string name="ambient_scene_aurora">Northern lights</string>
+    <string name="ambient_scene_aurora_hint">Luminous boreal curtains undulating with your music and cover palette</string>
+    <string name="ambient_scene_window_rain">Night window rain</string>
+    <string name="ambient_scene_window_rain_hint">Nocturnal city bokeh refracted through glossy rain droplets and streaks</string>
     <string name="ambient_scene_rainy_chill">Rainy night</string>
     <string name="ambient_scene_rainy_chill_hint">Gentle twilight drizzle with bokeh lights and window droplets</string>
     <string name="ambient_scene_sunlit">Golden hour</string>
@@ -722,4 +745,52 @@
         <item quantity="one">%1$d play · %2$d%% finished</item>
         <item quantity="other">%1$d plays · %2$d%% finished</item>
     </plurals>
+
+    <!-- Stage mode -->
+    <string name="stage_mode_title">Stage mode</string>
+    <string name="stage_mode_open">Open stage mode</string>
+    <string name="stage_mode_exit">Exit stage mode</string>
+    <string name="stage_mode_clock">Clock</string>
+    <string name="stage_mode_keep_screen">Keep awake</string>
+    <string name="stage_mode_controls_hint">Tap screen for controls</string>
+
+    <!-- Lyric sync offset -->
+    <string name="lyrics_sync_chip">±ms</string>
+    <string name="lyrics_sync_title">Lyric sync</string>
+    <string name="lyrics_sync_hint">− earlier · + later</string>
+    <string name="lyrics_sync_reset">Reset</string>
+    <string name="lyrics_sync_adjust">Adjust lyric timing</string>
+
+    <!-- Stanza loop & practice mode -->
+    <string name="lyrics_practice_title">Practice loop</string>
+    <string name="lyrics_practice_extend_hint">Tap another line to extend stanza</string>
+    <string name="lyrics_practice_restart">Jump to start</string>
+    <string name="lyrics_practice_clear">Clear</string>
+    <string name="lyrics_practice_speed">Speed</string>
+    <plurals name="lyrics_practice_verses">
+        <item quantity="one">%1$d verse</item>
+        <item quantity="other">%1$d verses</item>
+    </plurals>
+
+    <!-- Bilingual lyrics & translations -->
+    <string name="settings_lyrics_reading_mode">Lyric reading mode</string>
+    <string name="lyrics_reading_title">Reading mode</string>
+    <string name="lyrics_reading_hint">Choose how original, translated and romanized lines appear</string>
+    <string name="lyrics_reading_original">Original</string>
+    <string name="lyrics_reading_original_hint">Only the song’s original lyrics</string>
+    <string name="lyrics_reading_bilingual">Bilingual</string>
+    <string name="lyrics_reading_bilingual_hint">Original verse with stylized translation below</string>
+    <string name="lyrics_reading_translation_only">Translation only</string>
+    <string name="lyrics_reading_translation_only_hint">Show translated lines as the main lyrics when available</string>
+    <string name="lyrics_reading_romanized_translation">Romaji + translation</string>
+    <string name="lyrics_reading_romanized_translation_hint">Pronunciation guide with stylized translation below</string>
+    <string name="lyrics_translation_section">Translation file</string>
+    <string name="lyrics_translation_link">Link local .lrc translation</string>
+    <string name="lyrics_translation_link_hint">Pair a secondary .lrc file with this song’s lyrics</string>
+    <string name="lyrics_translation_linked">Linked: %1$s</string>
+    <string name="lyrics_translation_change">Replace</string>
+    <string name="lyrics_translation_unlink">Remove</string>
+    <string name="lyrics_translation_linked_notice">Translation linked: %1$s</string>
+    <string name="lyrics_translation_unlinked_notice">Linked translation removed</string>
+    <string name="lyrics_translation_invalid_notice">Couldn’t read lyrics from that file</string>
 </resources>

@@ -61,6 +61,12 @@ internal fun PlayerGesturesSheet(
                 onToggle = { onUpdate { it.copy(coverSwipeSkip = !it.coverSwipeSkip) } },
             )
             ToggleRow(
+                label = stringResource(R.string.settings_mini_swipe),
+                hint = stringResource(R.string.settings_mini_swipe_hint),
+                checked = settings.miniSwipeSkip,
+                onToggle = { onUpdate { it.copy(miniSwipeSkip = !it.miniSwipeSkip) } },
+            )
+            ToggleRow(
                 label = stringResource(R.string.settings_cover_double_tap),
                 hint = stringResource(R.string.settings_cover_double_tap_hint),
                 checked = settings.coverDoubleTapSeek,

@@ -7,8 +7,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** Dedicated Room database for personal musical memory (moments, verses, notes and history). */
 @Database(
-    entities = [TrackMomentEntity::class, SleeveNoteEntity::class, PlayHistoryEntity::class],
-    version = 3,
+    entities = [
+        TrackMomentEntity::class,
+        SleeveNoteEntity::class,
+        PlayHistoryEntity::class,
+        LyricsOffsetEntity::class,
+        LyricsTranslationEntity::class,
+    ],
+    version = 5,
     exportSchema = false,
 )
 abstract class UserMemoryDatabase : RoomDatabase() {
@@ -17,6 +23,10 @@ abstract class UserMemoryDatabase : RoomDatabase() {
     abstract fun sleeveNotes(): SleeveNoteDao
 
     abstract fun playHistory(): PlayHistoryDao
+
+    abstract fun lyricsOffsets(): LyricsOffsetDao
+
+    abstract fun lyricsTranslations(): LyricsTranslationDao
 
     companion object {
         val MIGRATION_1_2: Migration =
@@ -79,6 +89,45 @@ abstract class UserMemoryDatabase : RoomDatabase() {
                     )
                     db.execSQL(
                         "CREATE INDEX IF NOT EXISTS `index_play_history_qualityTier` ON `play_history` (`qualityTier`)",
+                    )
+                }
+            }
+
+        val MIGRATION_3_4: Migration =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `lyrics_offsets` (
+                            `trackKey` TEXT NOT NULL,
+                            `offsetMs` INTEGER NOT NULL,
+                            `updatedAtMs` INTEGER NOT NULL,
+                            PRIMARY KEY(`trackKey`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_lyrics_offsets_updatedAtMs` ON `lyrics_offsets` (`updatedAtMs`)",
+                    )
+                }
+            }
+
+        val MIGRATION_4_5: Migration =
+            object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `lyrics_translations` (
+                            `trackKey` TEXT NOT NULL,
+                            `fileName` TEXT NOT NULL,
+                            `rawContent` TEXT NOT NULL,
+                            `updatedAtMs` INTEGER NOT NULL,
+                            PRIMARY KEY(`trackKey`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_lyrics_translations_updatedAtMs` ON `lyrics_translations` (`updatedAtMs`)",
                     )
                 }
             }

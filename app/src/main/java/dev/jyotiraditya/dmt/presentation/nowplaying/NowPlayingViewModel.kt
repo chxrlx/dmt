@@ -15,6 +15,9 @@ import dev.jyotiraditya.dmt.core.model.SourceMode
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.data.repository.AnimatedArtworkRepository
 import dev.jyotiraditya.dmt.data.repository.LibraryRepository
+import dev.jyotiraditya.dmt.data.repository.LyricsOffsetRepository
+import dev.jyotiraditya.dmt.data.repository.LyricsRepository
+import dev.jyotiraditya.dmt.data.repository.LyricsTranslationRepository
 import dev.jyotiraditya.dmt.data.repository.PlaybackRepository
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
 import dev.jyotiraditya.dmt.data.repository.SleeveNoteRepository
@@ -31,12 +34,15 @@ import dev.jyotiraditya.dmt.domain.model.Spec
 import dev.jyotiraditya.dmt.domain.model.TrackMoment
 import dev.jyotiraditya.dmt.domain.model.TrackTech
 import dev.jyotiraditya.dmt.domain.model.albumNoteKey
+import dev.jyotiraditya.dmt.domain.model.mergeTranslationLyrics
 import dev.jyotiraditya.dmt.domain.model.trackNoteKey
 import dev.jyotiraditya.dmt.domain.repository.ArtworkRepository
 import dev.jyotiraditya.dmt.domain.usecase.GetLyricsUseCase
 import dev.jyotiraditya.dmt.domain.usecase.GetTrackTechUseCase
 import dev.jyotiraditya.dmt.presentation.main.Notices
 import dev.jyotiraditya.dmt.util.playedAudioFormat
+import dev.jyotiraditya.lyrics.Lyrics
+import dev.jyotiraditya.lyrics.LyricsParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +85,9 @@ constructor(
     private val waveformRepository: WaveformRepository,
     private val trackMomentRepository: TrackMomentRepository,
     private val sleeveNoteRepository: SleeveNoteRepository,
+    private val lyricsOffsetRepository: LyricsOffsetRepository,
+    private val lyricsTranslationRepository: LyricsTranslationRepository,
+    private val lyricsRepository: LyricsRepository,
     private val getTrackTech: GetTrackTechUseCase,
     trackMediaRepository: TrackMediaRepository,
     private val notices: Notices,
@@ -160,6 +169,24 @@ constructor(
             track?.let(trackMomentRepository::momentsForTrack) ?: flowOf(emptyList())
         }
 
+    private val lyricsOffset: Flow<Long> =
+        playing.flatMapLatest { (_, track) ->
+            track?.let(lyricsOffsetRepository::offsetForTrack) ?: flowOf(0L)
+        }
+
+    private val parsedLinkedTranslation: Flow<Pair<String, Lyrics>?> =
+        playing
+            .flatMapLatest { (_, track) ->
+                track?.let(lyricsTranslationRepository::translationForTrack) ?: flowOf(null)
+            }
+            .mapLatest { linked ->
+                linked?.let { item ->
+                    withContext(Dispatchers.Default) {
+                        LyricsParser.parse(item.rawContent)?.let { parsed -> item.fileName to parsed }
+                    }
+                }
+            }
+
     private val lyrics = MutableStateFlow(LyricsState())
 
     /** An online source picked for the item with this media id, until the item changes. */
@@ -226,6 +253,25 @@ constructor(
             }
             .combine(moments) { state, trackMoments ->
                 state.copy(moments = trackMoments)
+            }
+            .combine(lyricsOffset) { state, offsetMs ->
+                state.copy(lyrics = state.lyrics.copy(offsetMs = offsetMs))
+            }
+            .combine(parsedLinkedTranslation) { state, linked ->
+                if (linked == null) {
+                    state
+                } else {
+                    val (fileName, translationLyrics) = linked
+                    val base = state.lyrics.lyrics
+                    val merged = base?.let { mergeTranslationLyrics(it, translationLyrics) }
+                    state.copy(
+                        lyrics =
+                            state.lyrics.copy(
+                                lyrics = merged ?: base,
+                                linkedTranslationName = fileName,
+                            ),
+                    )
+                }
             }
             .combine(notices.notice) { state, notice -> state.copy(notice = notice) }
             .combine(notices.error) { state, error -> state.copy(error = error) }
@@ -300,6 +346,9 @@ constructor(
 
     override fun clearAbLoop() = playback.clearAbLoop()
 
+    override fun setPracticeSpeed(speed: Float) =
+        playback.applyPlaybackSpeed(speed = speed, keepPitch = true)
+
     override fun saveMoment(
         positionMs: Long,
         endMs: Long?,
@@ -354,6 +403,48 @@ constructor(
 
     override fun notifyMessage(message: UiText) = notices.notify(message)
 
+    override fun nudgeLyricsOffset(deltaMs: Long) {
+        val track = state.value.track ?: return
+        val current = state.value.lyrics.offsetMs
+        viewModelScope.launch {
+            lyricsOffsetRepository.nudgeOffset(track = track, currentOffsetMs = current, deltaMs = deltaMs)
+        }
+    }
+
+    override fun resetLyricsOffset() {
+        val track = state.value.track ?: return
+        viewModelScope.launch {
+            lyricsOffsetRepository.resetOffset(track)
+        }
+    }
+
+    override fun linkLyricsTranslation(fileName: String, rawContent: String) {
+        val track = state.value.track ?: return
+        viewModelScope.launch {
+            val saved =
+                withContext(Dispatchers.IO) {
+                    lyricsTranslationRepository.linkTranslation(
+                        track = track,
+                        fileName = fileName,
+                        rawContent = rawContent,
+                    )
+                }
+            if (saved) {
+                notices.notify(UiText(R.string.lyrics_translation_linked_notice, fileName))
+            } else {
+                notices.notify(UiText(R.string.lyrics_translation_invalid_notice))
+            }
+        }
+    }
+
+    override fun unlinkLyricsTranslation() {
+        val track = state.value.track ?: return
+        viewModelScope.launch {
+            lyricsTranslationRepository.unlinkTranslation(track)
+            notices.notify(UiText(R.string.lyrics_translation_unlinked_notice))
+        }
+    }
+
     override fun seek(fraction: Float) = playback.seek(fraction)
 
     override fun jumpTo(index: Int) = playback.jumpTo(index)
@@ -398,13 +489,13 @@ constructor(
         }
         if (source.online) {
             val result = getLyrics.onlineLyrics(source, track)
+            val found = mergeLocalSidecarIfNeeded(track, result.getOrNull())
             lyrics.update { current ->
                 val sources = current.sources + (source to result.toSourceStatus())
-                val found =
-                    result.getOrNull()
-                        ?: return@update current.copy(fetching = false, sources = sources)
+                val resolved =
+                    found ?: return@update current.copy(fetching = false, sources = sources)
                 current.copy(
-                    lyrics = found,
+                    lyrics = resolved,
                     fetching = false,
                     sources = sources,
                     showingFrom = source,
@@ -413,7 +504,7 @@ constructor(
             return
         }
         val result = Result.success(getLyrics(track, source))
-        val found = result.getOrNull()
+        val found = mergeLocalSidecarIfNeeded(track, result.getOrNull())
         val sources = getLyrics.availableSources(track).toSourceStatuses()
         lyrics.update {
             it.copy(
@@ -423,6 +514,14 @@ constructor(
                 showingFrom = source.takeIf { found != null },
             )
         }
+    }
+
+    private suspend fun mergeLocalSidecarIfNeeded(track: Track, raw: Lyrics?): Lyrics? {
+        if (raw == null || raw.lines.any { it.translation.isNotEmpty() } || track.source != SourceMode.LOCAL) {
+            return raw
+        }
+        val sidecar = withContext(Dispatchers.IO) { lyricsRepository.localTranslationFor(track.path) }
+        return if (sidecar != null) mergeTranslationLyrics(raw, sidecar) else raw
     }
 
     /** An online [source] picked for the item [forId]; [attempt] makes a repeat pick ask again. */

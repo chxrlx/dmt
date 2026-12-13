@@ -76,12 +76,24 @@ enum class PlayerStyle {
 /** Optional live ambient environment layered behind and around the expanded player. */
 enum class AmbientScene {
     NONE,
+    AUTO,
     STORM,
     NEBULA,
+    AURORA,
+    WINDOW_RAIN,
     RAINY_CHILL,
     SUNLIT,
     EMBERS,
     SNOWFALL,
+}
+
+/** Style of the subtle Hi-Fi acoustic visualizer inside the expanded player. */
+enum class VisualizerStyle {
+    AUTO,
+    VU_BARS,
+    TAPE_SCOPE,
+    BASS_HALO,
+    OFF,
 }
 
 /** Strategy for choosing between system/device decoders and the player's bundled FFmpeg engine. */
@@ -103,6 +115,14 @@ enum class PlayerLayout {
     LIVE_LYRICS,
     MODULAR,
     TABS,
+}
+
+/** Reading presentation for original, translated and romanized lyric tracks. */
+enum class LyricsReadingMode {
+    ORIGINAL,
+    BILINGUAL,
+    TRANSLATION_ONLY,
+    ROMANIZED_TRANSLATION,
 }
 
 /** Kinetic animation style for synced lyrics in both inline strips and the full lyrics view. */
@@ -159,8 +179,14 @@ data class DmtSettings(
     val coverSwipeSkip: Boolean = true,
     val coverDoubleTapSeek: Boolean = true,
     val coverLongPress: CoverLongPressAction = CoverLongPressAction.LYRICS,
+    val miniSwipeSkip: Boolean = true,
+    val miniLiveLyrics: Boolean = true,
+    val stageKeepScreenOn: Boolean = true,
+    val stageShowClock: Boolean = true,
     val playerStyle: PlayerStyle = PlayerStyle.CLASSIC,
     val ambientScene: AmbientScene = AmbientScene.NONE,
+    val ambientSceneTint: Boolean = true,
+    val visualizerStyle: VisualizerStyle = VisualizerStyle.AUTO,
     val waveformSeekBar: Boolean = true,
     val albumMode: Boolean = false,
     val outputProfilesEnabled: Boolean = true,
@@ -169,6 +195,7 @@ data class DmtSettings(
     val uiStyle: AppUiStyle = AppUiStyle.EDITORIAL,
     val playerLayout: PlayerLayout = PlayerLayout.MODULAR,
     val lyricsMotion: LyricsMotionStyle = LyricsMotionStyle.KINETIC_BOUNCE,
+    val lyricsReadingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
 ) {
     /** The signed-in server in use, or null while music comes from this device. */
     val server: ServerSource?

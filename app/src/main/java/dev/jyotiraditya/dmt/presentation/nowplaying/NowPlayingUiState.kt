@@ -28,6 +28,10 @@ data class LyricsState(
     val sources: Map<LyricsSource, LyricsSourceStatus> = emptyMap(),
     /** The source of the lyrics on screen, or null when none are. */
     val showingFrom: LyricsSource? = null,
+    /** Per-track fine synchronization offset in milliseconds (`+` delays, `−` advances). */
+    val offsetMs: Long = 0L,
+    /** Name of a user-linked secondary `.lrc` translation file when active on this track. */
+    val linkedTranslationName: String? = null,
 )
 
 /** Acoustic silhouette state for the expanded player's seek bar. */

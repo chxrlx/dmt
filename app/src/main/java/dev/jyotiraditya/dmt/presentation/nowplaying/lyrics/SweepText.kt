@@ -67,6 +67,7 @@ internal fun SweepText(
     accent: Color = sung,
     energy: () -> Float = { 0.5f },
     intensity: Float = 1f,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     var layout by remember(text, words) { mutableStateOf<TextLayoutResult?>(null) }
     val kinetic = motion != LyricsMotionStyle.CLASSIC && words.isNotEmpty()
@@ -74,7 +75,10 @@ internal fun SweepText(
     BasicText(
         text = text,
         style = style.copy(color = if (kinetic) Color.Transparent else unsung),
-        onTextLayout = { layout = it },
+        onTextLayout = {
+            layout = it
+            onTextLayout(it)
+        },
         modifier =
             modifier.drawWithCache {
                 val currentLayout = layout

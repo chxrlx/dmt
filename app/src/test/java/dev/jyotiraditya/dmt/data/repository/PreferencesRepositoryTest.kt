@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.jyotiraditya.dmt.data.source.local.KEY_ACCENT
 import dev.jyotiraditya.dmt.data.source.local.KEY_ALBUM_MODE
 import dev.jyotiraditya.dmt.data.source.local.KEY_AMBIENT_SCENE
+import dev.jyotiraditya.dmt.data.source.local.KEY_AMBIENT_SCENE_TINT
 import dev.jyotiraditya.dmt.data.source.local.KEY_COMPLETED_ALBUMS
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_DOUBLE_TAP_SEEK
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_LONG_PRESS
@@ -19,14 +20,20 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_HIDDEN_HOME_SECTIONS
 import dev.jyotiraditya.dmt.data.source.local.KEY_HOME_ORDER
 import dev.jyotiraditya.dmt.data.source.local.KEY_LIBRARY_SORT
 import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_MOTION
+import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_READING_MODE
 import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_SOURCE
+import dev.jyotiraditya.dmt.data.source.local.KEY_MINI_LIVE_LYRICS
+import dev.jyotiraditya.dmt.data.source.local.KEY_MINI_SWIPE_SKIP
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_AUTO_SAVE
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_ENABLED
 import dev.jyotiraditya.dmt.data.source.local.KEY_PLAYER_LAYOUT
 import dev.jyotiraditya.dmt.data.source.local.KEY_PLAYER_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_SESSION
+import dev.jyotiraditya.dmt.data.source.local.KEY_STAGE_KEEP_SCREEN_ON
+import dev.jyotiraditya.dmt.data.source.local.KEY_STAGE_SHOW_CLOCK
 import dev.jyotiraditya.dmt.data.source.local.KEY_UI_STYLE
+import dev.jyotiraditya.dmt.data.source.local.KEY_VISUALIZER_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_WAVEFORM_SEEK_BAR
 import dev.jyotiraditya.dmt.data.source.local.decoded
 import dev.jyotiraditya.dmt.data.source.local.encode
@@ -41,15 +48,18 @@ import dev.jyotiraditya.dmt.domain.model.HomeSection
 import dev.jyotiraditya.dmt.domain.model.LastSession
 import dev.jyotiraditya.dmt.domain.model.LibrarySort
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.OutputDeviceKind
 import dev.jyotiraditya.dmt.domain.model.OutputDeviceProfile
 import dev.jyotiraditya.dmt.domain.model.PlayerLayout
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
+import dev.jyotiraditya.dmt.domain.model.VisualizerStyle
 import dev.jyotiraditya.dmt.domain.model.normalizeHomeOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreferencesRepositoryTest {
@@ -272,6 +282,21 @@ class PreferencesRepositoryTest {
     }
 
     @Test
+    fun `ambient scene tint defaults to true, round-trips false and falls back cleanly on wrong type`() {
+        assertTrue(preferencesOf().toSettings().ambientSceneTint)
+
+        val disabled =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(ambientSceneTint = false))
+            }
+        assertEquals(false, disabled[KEY_AMBIENT_SCENE_TINT])
+        assertFalse(disabled.toSettings().ambientSceneTint)
+
+        val wrongType = preferencesOf(stringPreferencesKey("ambient_scene_tint") to "false").toSettings()
+        assertTrue(wrongType.ambientSceneTint)
+    }
+
+    @Test
     fun `waveform seek bar round-trips and defaults to true on missing or malformed key`() {
         assertEquals(true, preferencesOf().toSettings().waveformSeekBar)
 
@@ -483,5 +508,99 @@ class PreferencesRepositoryTest {
         val malformedType =
             preferencesOf(intPreferencesKey("lyrics_motion") to 9).toSettings()
         assertEquals(LyricsMotionStyle.KINETIC_BOUNCE, malformedType.lyricsMotion)
+    }
+
+    @Test
+    fun `mini player gestures and live lyrics default true, round-trip false and ignore malformed types`() {
+        val defaults = preferencesOf().toSettings()
+        assertTrue(defaults.miniSwipeSkip)
+        assertTrue(defaults.miniLiveLyrics)
+
+        val disabled =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(miniSwipeSkip = false, miniLiveLyrics = false))
+            }
+        assertEquals(false, disabled[KEY_MINI_SWIPE_SKIP])
+        assertEquals(false, disabled[KEY_MINI_LIVE_LYRICS])
+        val decoded = disabled.toSettings()
+        assertFalse(decoded.miniSwipeSkip)
+        assertFalse(decoded.miniLiveLyrics)
+
+        val malformed =
+            preferencesOf(
+                stringPreferencesKey("mini_swipe_skip") to "false",
+                intPreferencesKey("mini_live_lyrics") to 0,
+            ).toSettings()
+        assertTrue(malformed.miniSwipeSkip)
+        assertTrue(malformed.miniLiveLyrics)
+    }
+
+    @Test
+    fun `visualizer style defaults to AUTO, round-trips all entries and ignores malformed values`() {
+        assertEquals(VisualizerStyle.AUTO, preferencesOf().toSettings().visualizerStyle)
+
+        for (style in VisualizerStyle.entries) {
+            val saved =
+                preferencesOf().toMutablePreferences().apply {
+                    write(DmtSettings(visualizerStyle = style))
+                }
+            assertEquals(style.name, saved[KEY_VISUALIZER_STYLE])
+            assertEquals(style, saved.toSettings().visualizerStyle)
+        }
+
+        val malformedString =
+            preferencesOf(stringPreferencesKey("visualizer_style") to "PRISM").toSettings()
+        assertEquals(VisualizerStyle.AUTO, malformedString.visualizerStyle)
+
+        val malformedType =
+            preferencesOf(intPreferencesKey("visualizer_style") to 4).toSettings()
+        assertEquals(VisualizerStyle.AUTO, malformedType.visualizerStyle)
+    }
+
+    @Test
+    fun `stage mode settings default true, round-trip false and ignore malformed types`() {
+        val defaults = preferencesOf().toSettings()
+        assertTrue(defaults.stageKeepScreenOn)
+        assertTrue(defaults.stageShowClock)
+
+        val disabled =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(stageKeepScreenOn = false, stageShowClock = false))
+            }
+        assertEquals(false, disabled[KEY_STAGE_KEEP_SCREEN_ON])
+        assertEquals(false, disabled[KEY_STAGE_SHOW_CLOCK])
+        val decoded = disabled.toSettings()
+        assertFalse(decoded.stageKeepScreenOn)
+        assertFalse(decoded.stageShowClock)
+
+        val malformed =
+            preferencesOf(
+                stringPreferencesKey("stage_keep_screen_on") to "false",
+                intPreferencesKey("stage_show_clock") to 0,
+            ).toSettings()
+        assertTrue(malformed.stageKeepScreenOn)
+        assertTrue(malformed.stageShowClock)
+    }
+
+    @Test
+    fun `lyrics reading mode defaults to BILINGUAL, round-trips all modes and ignores malformed values`() {
+        assertEquals(LyricsReadingMode.BILINGUAL, preferencesOf().toSettings().lyricsReadingMode)
+
+        for (mode in LyricsReadingMode.entries) {
+            val saved =
+                preferencesOf().toMutablePreferences().apply {
+                    write(DmtSettings(lyricsReadingMode = mode))
+                }
+            assertEquals(mode.name, saved[KEY_LYRICS_READING_MODE])
+            assertEquals(mode, saved.toSettings().lyricsReadingMode)
+        }
+
+        val malformedString =
+            preferencesOf(stringPreferencesKey("lyrics_reading_mode") to "UNKNOWN").toSettings()
+        assertEquals(LyricsReadingMode.BILINGUAL, malformedString.lyricsReadingMode)
+
+        val malformedType =
+            preferencesOf(intPreferencesKey("lyrics_reading_mode") to 5).toSettings()
+        assertEquals(LyricsReadingMode.BILINGUAL, malformedType.lyricsReadingMode)
     }
 }

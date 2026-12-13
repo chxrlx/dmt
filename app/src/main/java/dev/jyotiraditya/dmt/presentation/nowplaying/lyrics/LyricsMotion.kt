@@ -1,5 +1,6 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying.lyrics
 
+import androidx.compose.runtime.compositionLocalOf
 import dev.jyotiraditya.dmt.domain.model.AmbientScene
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
 import dev.jyotiraditya.dmt.presentation.nowplaying.WaveformState
@@ -10,6 +11,9 @@ import kotlin.math.sin
 private const val POST_WORD_DECAY_MS = 260f
 private const val WAVE_PROXIMITY_WINDOW_MS = 850f
 private const val NEUTRAL_ENERGY = 0.5f
+
+/** Concrete [AmbientScene] active in the current player hierarchy (resolving [AmbientScene.AUTO]). */
+internal val LocalResolvedAmbientScene = compositionLocalOf<AmbientScene?> { null }
 
 /**
  * Resolves [LyricsMotionStyle.SCENE_SYNC] into the matching concrete motion dialect for [scene],
@@ -23,8 +27,9 @@ internal fun resolveEffectiveLyricsMotion(
     return when (scene) {
         AmbientScene.STORM -> LyricsMotionStyle.CUT_IMPACT
         AmbientScene.EMBERS -> LyricsMotionStyle.KINETIC_BOUNCE
-        AmbientScene.RAINY_CHILL, AmbientScene.SNOWFALL -> LyricsMotionStyle.WAVE_DRIFT
-        AmbientScene.NEBULA, AmbientScene.SUNLIT, AmbientScene.NONE ->
+        AmbientScene.RAINY_CHILL, AmbientScene.SNOWFALL, AmbientScene.WINDOW_RAIN ->
+            LyricsMotionStyle.WAVE_DRIFT
+        AmbientScene.NEBULA, AmbientScene.AURORA, AmbientScene.SUNLIT, AmbientScene.AUTO, AmbientScene.NONE ->
             LyricsMotionStyle.SHINKAI_GLOW
     }
 }

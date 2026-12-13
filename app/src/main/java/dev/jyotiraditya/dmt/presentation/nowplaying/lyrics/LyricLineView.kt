@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
 import dev.jyotiraditya.dmt.ui.components.pressable
 import dev.jyotiraditya.dmt.ui.theme.LocalAccent
 import dev.jyotiraditya.dmt.ui.theme.LocalCoverPalette
@@ -56,9 +57,11 @@ internal fun LyricLineView(
     romanized: Boolean,
     colors: LyricColors,
     saved: Boolean = false,
+    inLoop: Boolean = false,
     onSeek: (() -> Unit)?,
     onSelectVerse: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    readingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
     motion: LyricsMotionStyle = LyricsMotionStyle.CLASSIC,
     accent: Color = LocalCoverPalette.current.highlight,
     energy: () -> Float = { 0.5f },
@@ -152,14 +155,30 @@ internal fun LyricLineView(
                     }
                 }
                 .then(
+                    if (inLoop) {
+                        Modifier.drawBehind {
+                            drawRect(color = accent.copy(alpha = 0.11f))
+                            drawRect(
+                                color = accent.copy(alpha = 0.90f),
+                                topLeft = Offset.Zero,
+                                size = Size(3.dp.toPx(), size.height),
+                            )
+                        }.padding(start = 10.dp, end = 8.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(
                     if (saved) {
                         Modifier.drawBehind {
-                            drawRect(
-                                color = savedAccent,
-                                topLeft = Offset(0f, 6.dp.toPx()),
-                                size = Size(3.dp.toPx(), (size.height - 12.dp.toPx()).coerceAtLeast(4f)),
-                            )
-                        }.padding(start = 10.dp)
+                            if (!inLoop) {
+                                drawRect(
+                                    color = savedAccent,
+                                    topLeft = Offset(0f, 6.dp.toPx()),
+                                    size = Size(3.dp.toPx(), (size.height - 12.dp.toPx()).coerceAtLeast(4f)),
+                                )
+                            }
+                        }.let { mod -> if (!inLoop) mod.padding(start = 10.dp) else mod }
                     } else {
                         Modifier
                     },
@@ -201,13 +220,12 @@ internal fun LyricLineView(
             Interlude(shown, position, active, colors, motion = motion, accent = accent)
             return@Column
         }
-        val runs =
-            remember(shown) {
-                val main = buildRuns(shown)
-                main + secondaryRunsFor(shown, main)
+        val display =
+            remember(line, readingMode, romanized) {
+                resolveLyricDisplay(line = line, mode = readingMode, romanizedFallback = romanized)
             }
         val singer = colors.singer(shown)
-        runs.forEach { run ->
+        display.mainRuns.forEach { run ->
             RunText(
                 run = run,
                 lineActive = active,
@@ -218,6 +236,29 @@ internal fun LyricLineView(
                 motion = motion,
                 accent = accent,
                 energy = energy,
+            )
+        }
+        display.readingRun?.let { reading ->
+            RunText(
+                run = reading,
+                lineActive = active,
+                position = position,
+                singer = singer,
+                colors = colors,
+                align = align,
+                motion = motion,
+                accent = accent,
+                energy = energy,
+            )
+        }
+        display.translationTexts.forEach { translation ->
+            TranslationSubtitle(
+                text = translation,
+                lineActive = active,
+                align = align,
+                motion = motion,
+                accent = accent,
+                colors = colors,
             )
         }
     }
@@ -275,6 +316,57 @@ private fun RunText(
         )
     }
 }
+
+@Composable
+private fun TranslationSubtitle(
+    text: String,
+    lineActive: Boolean,
+    align: TextAlign,
+    motion: LyricsMotionStyle,
+    accent: Color,
+    colors: LyricColors,
+) {
+    val activeTint = lerp(colors.lead, accent, 0.28f).copy(alpha = 0.88f)
+    val idleTint = colors.unsung.copy(alpha = 0.72f)
+    val inkColor by
+        animateColorAsStateCompat(target = if (lineActive) activeTint else idleTint)
+    val shadow =
+        if (lineActive && motion == LyricsMotionStyle.SHINKAI_GLOW) {
+            Shadow(
+                color = accent.copy(alpha = 0.35f),
+                offset = Offset.Zero,
+                blurRadius = 12f,
+            )
+        } else {
+            null
+        }
+    val style =
+        remember(align, inkColor, shadow) {
+            LyricType.copy(
+                fontSize = LyricType.fontSize * 0.56f,
+                lineHeight = LyricType.lineHeight * 0.62f,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.2.sp,
+                textAlign = align,
+                textDirection = TextDirection.Content,
+                color = inkColor,
+                shadow = shadow,
+            )
+        }
+    BasicText(
+        text = text,
+        style = style,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    )
+}
+
+@Composable
+private fun animateColorAsStateCompat(target: Color) =
+    androidx.compose.animation.animateColorAsState(
+        targetValue = target,
+        animationSpec = tween(220),
+        label = "translationInk",
+    )
 
 /** An instrumental break, shown as dots that fill over its length. */
 @Composable

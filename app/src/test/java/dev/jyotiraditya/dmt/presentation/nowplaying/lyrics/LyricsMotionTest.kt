@@ -46,6 +46,18 @@ class LyricsMotionTest {
         )
         assertEquals(
             LyricsMotionStyle.SHINKAI_GLOW,
+            resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.AURORA),
+        )
+        assertEquals(
+            LyricsMotionStyle.WAVE_DRIFT,
+            resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.WINDOW_RAIN),
+        )
+        assertEquals(
+            LyricsMotionStyle.SHINKAI_GLOW,
+            resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.AUTO),
+        )
+        assertEquals(
+            LyricsMotionStyle.SHINKAI_GLOW,
             resolveEffectiveLyricsMotion(LyricsMotionStyle.SCENE_SYNC, AmbientScene.NONE),
         )
     }

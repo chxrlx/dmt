@@ -49,6 +49,8 @@ interface NowPlayingActions {
 
     fun clearAbLoop()
 
+    fun setPracticeSpeed(speed: Float)
+
     fun saveMoment(
         positionMs: Long,
         endMs: Long? = null,
@@ -62,6 +64,14 @@ interface NowPlayingActions {
     fun saveTrackNote(body: String)
 
     fun saveAlbumNote(body: String)
+
+    fun nudgeLyricsOffset(deltaMs: Long)
+
+    fun resetLyricsOffset()
+
+    fun linkLyricsTranslation(fileName: String, rawContent: String)
+
+    fun unlinkLyricsTranslation()
 
     fun notifyMessage(message: UiText)
 }

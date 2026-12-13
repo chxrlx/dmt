@@ -46,8 +46,11 @@ internal val AmbientScene.title: Int
     get() =
         when (this) {
             AmbientScene.NONE -> R.string.ambient_scene_none
+            AmbientScene.AUTO -> R.string.ambient_scene_auto
             AmbientScene.STORM -> R.string.ambient_scene_storm
             AmbientScene.NEBULA -> R.string.ambient_scene_nebula
+            AmbientScene.AURORA -> R.string.ambient_scene_aurora
+            AmbientScene.WINDOW_RAIN -> R.string.ambient_scene_window_rain
             AmbientScene.RAINY_CHILL -> R.string.ambient_scene_rainy_chill
             AmbientScene.SUNLIT -> R.string.ambient_scene_sunlit
             AmbientScene.EMBERS -> R.string.ambient_scene_embers
@@ -59,8 +62,11 @@ private val AmbientScene.hint: Int
     get() =
         when (this) {
             AmbientScene.NONE -> R.string.ambient_scene_none_hint
+            AmbientScene.AUTO -> R.string.ambient_scene_auto_hint
             AmbientScene.STORM -> R.string.ambient_scene_storm_hint
             AmbientScene.NEBULA -> R.string.ambient_scene_nebula_hint
+            AmbientScene.AURORA -> R.string.ambient_scene_aurora_hint
+            AmbientScene.WINDOW_RAIN -> R.string.ambient_scene_window_rain_hint
             AmbientScene.RAINY_CHILL -> R.string.ambient_scene_rainy_chill_hint
             AmbientScene.SUNLIT -> R.string.ambient_scene_sunlit_hint
             AmbientScene.EMBERS -> R.string.ambient_scene_embers_hint
@@ -71,6 +77,8 @@ private val AmbientScene.hint: Int
 @Composable
 internal fun AmbientSceneSheet(
     current: AmbientScene,
+    tintWithCover: Boolean,
+    onToggleTint: () -> Unit,
     onPick: (AmbientScene) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -79,6 +87,12 @@ internal fun AmbientSceneSheet(
     DmtSheet(onDismiss = onDismiss) {
         SheetHeader(title = stringResource(R.string.settings_ambient_scene))
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            ToggleRow(
+                label = stringResource(R.string.ambient_scene_tint),
+                hint = stringResource(R.string.ambient_scene_tint_hint),
+                checked = tintWithCover,
+                onToggle = onToggleTint,
+            )
             AmbientScene.entries.forEach { scene ->
                 AmbientSceneRow(
                     scene = scene,
@@ -137,6 +151,32 @@ private fun AmbientSceneSwatch(scene: AmbientScene, modifier: Modifier = Modifie
                     end = Offset(w * 0.72f, h * 0.32f),
                     strokeWidth = 1.4.dp.toPx(),
                     cap = StrokeCap.Round,
+                )
+            }
+
+            AmbientScene.AUTO -> {
+                drawRect(color = Color(0xFF0A0D16))
+                drawRect(
+                    brush =
+                        Brush.sweepGradient(
+                            0.0f to accent.copy(alpha = 0.55f),
+                            0.33f to Color(0xFF28F0A4).copy(alpha = 0.48f),
+                            0.66f to Color(0xFFF2A452).copy(alpha = 0.48f),
+                            1.0f to accent.copy(alpha = 0.55f),
+                            center = Offset(w * 0.5f, h * 0.5f),
+                        ),
+                    alpha = 0.55f,
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.85f),
+                    radius = 5.dp.toPx(),
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                drawCircle(
+                    color = accent,
+                    radius = 2.dp.toPx(),
+                    center = Offset(w * 0.5f, h * 0.5f),
                 )
             }
 
@@ -211,6 +251,50 @@ private fun AmbientSceneSwatch(scene: AmbientScene, modifier: Modifier = Modifie
                 drawCircle(color = NightInk, radius = 1.4.dp.toPx(), center = Offset(w * 0.62f, h * 0.30f))
                 drawCircle(color = NightInk.copy(alpha = 0.8f), radius = 1.dp.toPx(), center = Offset(w * 0.78f, h * 0.72f))
                 drawCircle(color = NightInk.copy(alpha = 0.75f), radius = 0.9.dp.toPx(), center = Offset(w * 0.38f, h * 0.76f))
+            }
+
+            AmbientScene.AURORA -> {
+                drawRect(color = Color(0xFF060E14))
+                drawRect(
+                    brush =
+                        Brush.verticalGradient(
+                            0f to Color(0xFF9050EB).copy(alpha = 0.55f),
+                            0.55f to Color(0xFF24C2EB).copy(alpha = 0.52f),
+                            1f to Color(0xFF28F0A4).copy(alpha = 0.65f),
+                        ),
+                    alpha = 0.72f,
+                )
+                drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 1.dp.toPx(), center = Offset(w * 0.24f, h * 0.22f))
+                drawCircle(color = Color.White.copy(alpha = 0.75f), radius = 1.1.dp.toPx(), center = Offset(w * 0.74f, h * 0.28f))
+            }
+
+            AmbientScene.WINDOW_RAIN -> {
+                drawRect(color = Color(0xFF090C13))
+                drawCircle(
+                    brush =
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFFF2A452).copy(alpha = 0.50f), Color.Transparent),
+                            center = Offset(w * 0.30f, h * 0.36f),
+                            radius = w * 0.26f,
+                        ),
+                )
+                drawCircle(
+                    brush =
+                        Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.50f), Color.Transparent),
+                            center = Offset(w * 0.72f, h * 0.64f),
+                            radius = w * 0.26f,
+                        ),
+                )
+                drawLine(
+                    color = Color(0xFFCAE0FF).copy(alpha = 0.45f),
+                    start = Offset(w * 0.54f, h * 0.16f),
+                    end = Offset(w * 0.54f, h * 0.64f),
+                    strokeWidth = 1.1.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(w * 0.54f, h * 0.66f))
+                drawCircle(color = Color.White.copy(alpha = 0.7f), radius = 1.2.dp.toPx(), center = Offset(w * 0.28f, h * 0.68f))
             }
 
             AmbientScene.RAINY_CHILL -> {

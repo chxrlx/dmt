@@ -5,7 +5,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +23,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.jyotiraditya.dmt.domain.model.AbLoopState
 import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.domain.model.LyricsReadingMode
+import dev.jyotiraditya.dmt.domain.model.isLyricLineInAbLoop
+import dev.jyotiraditya.dmt.domain.model.playbackMsForLyricMs
 import dev.jyotiraditya.dmt.ui.theme.LocalCoverPalette
 import dev.jyotiraditya.dmt.util.lingering
 import dev.jyotiraditya.lyrics.LyricLine
@@ -52,13 +56,20 @@ internal fun LyricsView(
     onSeek: (Float) -> Unit,
     onSelectVerse: (LyricLine) -> Unit,
     modifier: Modifier = Modifier,
+    offsetMs: Long = 0L,
+    abLoop: AbLoopState = AbLoopState(),
+    mediaId: String? = null,
+    stanzaLoopActive: Boolean = false,
+    onStartStanzaLoop: ((Int) -> Unit)? = null,
+    onExtendStanzaLoop: ((Int) -> Unit)? = null,
+    readingMode: LyricsReadingMode = LyricsReadingMode.BILINGUAL,
     motion: LyricsMotionStyle = LyricsMotionStyle.CLASSIC,
     accent: Color = LocalCoverPalette.current.highlight,
     energy: () -> Float = { 0.5f },
 ) {
     val listState = rememberLazyListState()
     val activeIndex by
-        remember(lyrics) {
+        remember(lyrics, position) {
             derivedStateOf { if (lyrics.synced) lyrics.lines.indexAt(position.value) else -1 }
         }
 
@@ -88,9 +99,18 @@ internal fun LyricsView(
         contentPadding = PaddingValues(top = 32.dp, bottom = 360.dp),
         modifier = modifier.fadingEdges(listState),
     ) {
-        items(lyrics.lines) { line ->
+        itemsIndexed(lyrics.lines) { index, line ->
             val seekable = lyrics.synced && durationMs > 0 && line.startMs >= 0
             val saved = line.text.trim().lowercase() in savedVerses
+            val inLoop =
+                isLyricLineInAbLoop(
+                    lines = lyrics.lines,
+                    index = index,
+                    abLoop = abLoop,
+                    mediaId = mediaId,
+                    offsetMs = offsetMs,
+                    durationMs = durationMs,
+                )
             LyricLineView(
                 line = line,
                 position = position,
@@ -98,13 +118,30 @@ internal fun LyricsView(
                 romanized = romanized,
                 colors = colors,
                 saved = saved,
+                inLoop = inLoop,
                 onSeek =
                     when {
                         line.interlude -> null
                         captureMode || !seekable -> { { onSelectVerse(line) } }
-                        else -> { { onSeek((line.startMs.toFloat() / durationMs).coerceIn(0f, 1f)) } }
+                        stanzaLoopActive && onExtendStanzaLoop != null -> {
+                            { onExtendStanzaLoop(index) }
+                        }
+                        else -> {
+                            {
+                                val targetMs = playbackMsForLyricMs(line.startMs, offsetMs, durationMs)
+                                onSeek((targetMs.toFloat() / durationMs).coerceIn(0f, 1f))
+                            }
+                        }
                     },
-                onSelectVerse = if (!line.interlude) ({ onSelectVerse(line) }) else null,
+                onSelectVerse =
+                    when {
+                        line.interlude -> null
+                        !captureMode && seekable && onStartStanzaLoop != null -> {
+                            { onStartStanzaLoop(index) }
+                        }
+                        else -> { { onSelectVerse(line) } }
+                    },
+                readingMode = readingMode,
                 motion = motion,
                 accent = accent,
                 energy = energy,

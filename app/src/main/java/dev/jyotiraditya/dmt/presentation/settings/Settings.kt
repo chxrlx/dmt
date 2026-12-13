@@ -44,7 +44,9 @@ fun SettingsScreen(
     var pickingPlayerLayout by remember { mutableStateOf(false) }
     var pickingUiStyle by remember { mutableStateOf(false) }
     var pickingAmbientScene by remember { mutableStateOf(false) }
+    var pickingVisualizer by remember { mutableStateOf(false) }
     var pickingLyricsMotion by remember { mutableStateOf(false) }
+    var pickingReadingMode by remember { mutableStateOf(false) }
     var pickingLanguage by remember { mutableStateOf(false) }
     var customizingHome by remember { mutableStateOf(false) }
     var configuringGestures by remember { mutableStateOf(false) }
@@ -89,8 +91,18 @@ fun SettingsScreen(
     if (pickingAmbientScene) {
         AmbientSceneSheet(
             current = settings.ambientScene,
+            tintWithCover = settings.ambientSceneTint,
+            onToggleTint = { viewModel.update { it.copy(ambientSceneTint = !it.ambientSceneTint) } },
             onPick = { scene -> viewModel.update { it.copy(ambientScene = scene) } },
             onDismiss = { pickingAmbientScene = false },
+        )
+    }
+
+    if (pickingVisualizer) {
+        VisualizerSheet(
+            current = settings.visualizerStyle,
+            onPick = { visualizer -> viewModel.update { it.copy(visualizerStyle = visualizer) } },
+            onDismiss = { pickingVisualizer = false },
         )
     }
 
@@ -99,6 +111,14 @@ fun SettingsScreen(
             current = settings.lyricsMotion,
             onPick = { motion -> viewModel.update { it.copy(lyricsMotion = motion) } },
             onDismiss = { pickingLyricsMotion = false },
+        )
+    }
+
+    if (pickingReadingMode) {
+        LyricsReadingModeSheet(
+            current = settings.lyricsReadingMode,
+            onPick = { mode -> viewModel.update { it.copy(lyricsReadingMode = mode) } },
+            onDismiss = { pickingReadingMode = false },
         )
     }
 
@@ -302,6 +322,7 @@ fun SettingsScreen(
             val anyActive =
                 settings.hapticsEnabled ||
                     settings.coverSwipeSkip ||
+                    settings.miniSwipeSkip ||
                     settings.coverDoubleTapSeek ||
                     settings.coverLongPress != CoverLongPressAction.OFF
             LinkRow(
@@ -356,9 +377,23 @@ fun SettingsScreen(
         }
         item {
             LinkRow(
+                label = stringResource(R.string.settings_visualizer),
+                value = stringResource(settings.visualizerStyle.title),
+                onClick = { pickingVisualizer = true },
+            )
+        }
+        item {
+            LinkRow(
                 label = stringResource(R.string.settings_lyrics_motion),
                 value = stringResource(settings.lyricsMotion.label),
                 onClick = { pickingLyricsMotion = true },
+            )
+        }
+        item {
+            LinkRow(
+                label = stringResource(R.string.settings_lyrics_reading_mode),
+                value = stringResource(settings.lyricsReadingMode.label),
+                onClick = { pickingReadingMode = true },
             )
         }
         item {
@@ -367,6 +402,14 @@ fun SettingsScreen(
                 hint = stringResource(R.string.settings_waveform_seekbar_hint),
                 checked = settings.waveformSeekBar,
                 onToggle = { viewModel.update { it.copy(waveformSeekBar = !it.waveformSeekBar) } },
+            )
+        }
+        item {
+            ToggleRow(
+                label = stringResource(R.string.settings_mini_live_lyrics),
+                hint = stringResource(R.string.settings_mini_live_lyrics_hint),
+                checked = settings.miniLiveLyrics,
+                onToggle = { viewModel.update { it.copy(miniLiveLyrics = !it.miniLiveLyrics) } },
             )
         }
         item {
