@@ -11,19 +11,40 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import dev.jyotiraditya.dmt.domain.model.AudioDecoderPreference
 
 private const val SEEK_HOLD_STEP_MS = 5_000L
 
-/** The music player: platform/vendor decoders first with bundled fallback, offload where supported. */
 @OptIn(UnstableApi::class)
-internal fun Context.buildMusicPlayer(dataSourceFactory: DataSource.Factory): ExoPlayer {
+internal fun AudioDecoderPreference.extensionRendererMode(): Int =
+    when (this) {
+        AudioDecoderPreference.SYSTEM_FIRST -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+        AudioDecoderPreference.BUNDLED_FIRST -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+        AudioDecoderPreference.SYSTEM_ONLY -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+    }
+
+@OptIn(UnstableApi::class)
+internal fun AudioDecoderPreference.audioOffloadMode(): Int =
+    when (this) {
+        AudioDecoderPreference.BUNDLED_FIRST -> AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+        AudioDecoderPreference.SYSTEM_FIRST,
+        AudioDecoderPreference.SYSTEM_ONLY,
+        -> AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+    }
+
+/** The music player built with the selected [decoderPreference] decoder & offload strategy. */
+@OptIn(UnstableApi::class)
+internal fun Context.buildMusicPlayer(
+    dataSourceFactory: DataSource.Factory,
+    decoderPreference: AudioDecoderPreference = AudioDecoderPreference.SYSTEM_FIRST,
+): ExoPlayer {
     val renderers =
         DefaultRenderersFactory(this)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setExtensionRendererMode(decoderPreference.extensionRendererMode())
             .setEnableDecoderFallback(true)
     val offload =
         AudioOffloadPreferences.Builder()
-            .setAudioOffloadMode(AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
+            .setAudioOffloadMode(decoderPreference.audioOffloadMode())
             .setIsGaplessSupportRequired(true)
             .build()
     val trackSelector =

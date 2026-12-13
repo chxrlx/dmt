@@ -3,9 +3,12 @@ package dev.jyotiraditya.dmt.presentation.main
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +48,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.jyotiraditya.dmt.domain.model.AppUiStyle
 import dev.jyotiraditya.dmt.domain.repository.ArtworkRepository
 import dev.jyotiraditya.dmt.presentation.capsule.CapsuleScreen
 import dev.jyotiraditya.dmt.presentation.home.ListenPane
@@ -60,6 +64,7 @@ import dev.jyotiraditya.dmt.presentation.nowplaying.LocalPlayer
 import dev.jyotiraditya.dmt.presentation.nowplaying.MiniPlayerHeight
 import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingSurface
 import dev.jyotiraditya.dmt.presentation.nowplaying.NowPlayingViewModel
+import dev.jyotiraditya.dmt.presentation.nowplaying.rememberWantsPlayback
 import dev.jyotiraditya.dmt.presentation.settings.LibraryFoldersPage
 import dev.jyotiraditya.dmt.presentation.settings.LicensesPage
 import dev.jyotiraditya.dmt.presentation.settings.PermissionsPage
@@ -77,6 +82,9 @@ import dev.jyotiraditya.dmt.ui.motion.PlayerSheetMotion
 import dev.jyotiraditya.dmt.ui.motion.SettledMotion
 import dev.jyotiraditya.dmt.ui.motion.pageTransition
 import dev.jyotiraditya.dmt.ui.theme.Ground
+import dev.jyotiraditya.dmt.ui.theme.LocalCoverPalette
+import dev.jyotiraditya.dmt.ui.theme.LocalUiStyle
+import dev.jyotiraditya.dmt.ui.theme.rememberCoverPalette
 import kotlinx.coroutines.launch
 
 /** Bottom padding that keeps the last row of a list clear of what sits below it. */
@@ -95,6 +103,8 @@ fun DmtScreen(
     nowPlaying: NowPlayingViewModel = hiltViewModel(),
 ) {
     val navigator = rememberNavigator()
+    val appState by app.state.collectAsStateWithLifecycle()
+    val uiStyle = appState.uiStyle
     val player by nowPlaying.player.collectAsStateWithLifecycle()
     val playing by nowPlaying.state.collectAsStateWithLifecycle()
     val notice by app.notice.collectAsStateWithLifecycle()
@@ -119,8 +129,15 @@ fun DmtScreen(
     }
 
     val route = rememberRoute(navigator, app, field)
+    val coverPalette = rememberCoverPalette(field = field, active = showing)
 
-    CompositionLocalProvider(LocalArtwork provides artwork, LocalPlayer provides player) {
+    CompositionLocalProvider(
+        LocalArtwork provides artwork,
+        LocalPlayer provides player,
+        LocalCoverPalette provides coverPalette,
+        LocalUiStyle provides uiStyle,
+    ) {
+        val isPlaying = rememberWantsPlayback()
         MaterialTheme(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = PlayerSheetMotion,
@@ -174,12 +191,24 @@ fun DmtScreen(
                     val backLabel = navigator.backLabel()
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (!rail) {
-                            TopBar(
-                                place = navigator.place,
-                                backLabel = backLabel,
-                                onBack = route::back,
-                                onPlace = route::show,
-                            )
+                            when (uiStyle) {
+                                AppUiStyle.EDITORIAL ->
+                                    EditorialTopBar(
+                                        place = navigator.place,
+                                        backLabel = backLabel,
+                                        isPlaying = isPlaying,
+                                        onBack = route::back,
+                                        onPlace = route::show,
+                                    )
+
+                                AppUiStyle.CLASSIC ->
+                                    TopBar(
+                                        place = navigator.place,
+                                        backLabel = backLabel,
+                                        onBack = route::back,
+                                        onPlace = route::show,
+                                    )
+                            }
                         }
                         Row(modifier = Modifier.weight(1f)) {
                             if (rail) {
@@ -242,11 +271,27 @@ private fun Places(navigator: Navigator, route: Route) {
                 rememberDecoratedNavEntries(navigator.stack(place), decorators, route.entries)
             }
         }
+    val uiStyle = LocalUiStyle.current
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             AnimatedContent(
                 targetState = navigator.place,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                transitionSpec = {
+                    if (uiStyle == AppUiStyle.EDITORIAL) {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val enterSpec = tween<androidx.compose.ui.unit.IntOffset>(280, easing = FastOutSlowInEasing)
+                        val exitSpec = tween<androidx.compose.ui.unit.IntOffset>(200, easing = FastOutSlowInEasing)
+                        val step: (Int) -> Int = { width -> (width * 0.08f).toInt().coerceIn(24, 96) }
+                        (slideInHorizontally(enterSpec) { width ->
+                            if (forward) step(width) else -step(width)
+                        } + fadeIn(tween(260, easing = FastOutSlowInEasing))) togetherWith
+                            (slideOutHorizontally(exitSpec) { width ->
+                                if (forward) -step(width) else step(width)
+                            } + fadeOut(tween(170, easing = FastOutSlowInEasing)))
+                    } else {
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                    }
+                },
                 label = "place",
             ) { place ->
                 NavDisplay(

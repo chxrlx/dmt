@@ -272,7 +272,7 @@ private fun CreateSheet(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
 
 /** Every library track the playlist lacks, each added with a tap. */
 @Composable
-private fun PickerSheet(
+internal fun PickerSheet(
     playlist: Playlist,
     library: List<Track>,
     onAdd: (Track) -> Unit,

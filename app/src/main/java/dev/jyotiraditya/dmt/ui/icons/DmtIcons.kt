@@ -13,6 +13,9 @@ object DmtIcons {
     val Speed = R.drawable.ic_speed
     val Repeat = R.drawable.ic_repeat
     val RepeatOne = R.drawable.ic_repeat_one
+    val Artwork = R.drawable.ic_artwork
+    val Lyrics = R.drawable.ic_lyrics
+    val SyncWave = R.drawable.ic_sync_wave
     val Queue = R.drawable.ic_queue
     val PlayNext = R.drawable.ic_play_next
     val AddToQueue = R.drawable.ic_add_to_queue

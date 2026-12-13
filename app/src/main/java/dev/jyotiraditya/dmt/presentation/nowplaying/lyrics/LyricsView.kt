@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
+import dev.jyotiraditya.dmt.ui.theme.LocalCoverPalette
 import dev.jyotiraditya.dmt.util.lingering
 import dev.jyotiraditya.lyrics.LyricLine
 import dev.jyotiraditya.lyrics.Lyrics
@@ -50,6 +52,9 @@ internal fun LyricsView(
     onSeek: (Float) -> Unit,
     onSelectVerse: (LyricLine) -> Unit,
     modifier: Modifier = Modifier,
+    motion: LyricsMotionStyle = LyricsMotionStyle.CLASSIC,
+    accent: Color = LocalCoverPalette.current.highlight,
+    energy: () -> Float = { 0.5f },
 ) {
     val listState = rememberLazyListState()
     val activeIndex by
@@ -100,6 +105,9 @@ internal fun LyricsView(
                         else -> { { onSeek((line.startMs.toFloat() / durationMs).coerceIn(0f, 1f)) } }
                     },
                 onSelectVerse = if (!line.interlude) ({ onSelectVerse(line) }) else null,
+                motion = motion,
+                accent = accent,
+                energy = energy,
             )
         }
     }

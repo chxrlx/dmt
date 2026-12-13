@@ -91,6 +91,12 @@
     <string name="crate_badge_rediscover">From your shelf</string>
     <string name="crate_counter">%1$d / %2$d</string>
     <string name="crate_meta">%1$s · %2$s</string>
+    <string name="home_editorial_eyebrow_playing">NOW PLAYING</string>
+    <string name="home_editorial_eyebrow_collection">YOUR COLLECTION</string>
+    <string name="home_editorial_shuffle_short">Shuffle</string>
+    <string name="home_editorial_capsule_hint">Listening map</string>
+    <string name="home_editorial_discover_eyebrow">CRATE</string>
+    <string name="home_editorial_play_album">Play %1$s</string>
 
     <!-- Search -->
     <string name="search_hint">Songs, albums, artists</string>
@@ -103,6 +109,16 @@
     <string name="library_empty_local">No tracks found on this device. Rescan from Settings, or switch source.</string>
     <string name="library_scan_failed_local">Couldn’t read the music on this device. Check permissions and rescan.</string>
     <string name="library_cue_tag">Cue</string>
+    <string name="library_grid_toggle">Change grid columns</string>
+    <string name="library_grid_density" translatable="false">%1$d×</string>
+    <string name="detail_kind_album">ALBUM</string>
+    <string name="detail_kind_artist">ARTIST</string>
+    <string name="detail_kind_playlist">PLAYLIST</string>
+    <string name="detail_kind_genre">GENRE</string>
+    <string name="detail_kind_folder">FOLDER</string>
+    <string name="detail_section_discography">Discography</string>
+    <string name="detail_section_tracks">Tracklist</string>
+    <string name="detail_disc_heading">DISC %1$02d</string>
     <string name="library_cue_from">From a cue sheet</string>
 
     <!-- Sort -->
@@ -219,7 +235,7 @@
     <string name="lyrics_source_tap">Tap to fetch</string>
     <string name="lyrics_source_none_online">Nothing found</string>
     <string name="lyrics_source_unreachable">Couldn’t reach</string>
-    <string name="lyrics_timing_word">Word-synced</string>
+    <string name="lyrics_timing_word">Synced</string>
     <string name="lyrics_timing_line">Line-synced</string>
     <string name="lyrics_timing_plain">Plain text</string>
 
@@ -288,6 +304,18 @@
     <string name="settings_section_look">Look and feel</string>
     <string name="settings_section_library">Library</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_ui_style">Interface style</string>
+    <string name="ui_style_editorial">Editorial</string>
+    <string name="ui_style_editorial_hint">Flat architectural layout with kinetic navigation, parallax and cover-synced accents</string>
+    <string name="ui_style_classic">Classic</string>
+    <string name="ui_style_classic_hint">Original dmt layout and transitions</string>
+    <string name="settings_audio_decoder">Audio decoder</string>
+    <string name="decoder_system_first">System first</string>
+    <string name="decoder_system_first_hint">Uses device decoders (including Dolby/hardware) and falls back to the built-in engine</string>
+    <string name="decoder_bundled_first">Player first (FFmpeg)</string>
+    <string name="decoder_bundled_first_hint">Prefers the player’s built-in decoders and falls back to system decoders only when needed (such as AC-4)</string>
+    <string name="decoder_system_only">System only</string>
+    <string name="decoder_system_only_hint">Uses device decoders exclusively and disables the player’s built-in decoders</string>
     <string name="settings_volume_levelling">Volume levelling</string>
     <string name="settings_volume_levelling_hint">Even out loudness between tracks</string>
     <string name="settings_stop_on_dismiss">Stop when closed</string>
@@ -309,7 +337,38 @@
     <string name="cover_long_press_off">Do nothing</string>
     <string name="settings_accent">Accent</string>
     <string name="settings_player_style">Player style</string>
+    <string name="settings_player_layout">Player layout</string>
+    <string name="player_layout_morphing">Morphing Stage</string>
+    <string name="player_layout_morphing_hint">Floating live lyrics under the artwork and an animated pill transport; opening views morphs the cover into the top bar.</string>
+    <string name="player_layout_live_lyrics">Dual Plane · Live Lyrics</string>
+    <string name="player_layout_live_lyrics_hint">Accent-striped 2-line live lyrics card with ring transport that expands into Duo mode and full-screen Focus mode.</string>
+    <string name="player_layout_modular">Flat Modular Console</string>
+    <string name="player_layout_modular_hint">Fixed Hi-Fi key rack console with an OLED live lyric readout above it and horizontally swappable upper views.</string>
+    <string name="player_layout_tabs">Classic Tabs</string>
+    <string name="player_layout_tabs_hint">Original four-tab layout across Playing, Lyrics, Up next, and Details.</string>
+    <string name="player_back_to_cover">Show artwork</string>
+    <string name="player_dock_cover">Cover</string>
+    <string name="player_dock_queue">Queue</string>
+    <string name="lyrics_word_synced_badge">Synced</string>
+    <string name="lyrics_preview_empty">No lyrics yet · Tap to search</string>
+    <string name="lyrics_preview_expand">Open lyrics</string>
+    <string name="lyrics_focus_enter">Focus</string>
+    <string name="lyrics_focus_exit">Duo</string>
+    <string name="lyrics_preview_interlude">• • •</string>
     <string name="settings_ambient_scene">Ambient scene</string>
+    <string name="settings_lyrics_motion">Lyrics animation</string>
+    <string name="lyrics_motion_kinetic_bounce">Opening Impulse</string>
+    <string name="lyrics_motion_kinetic_bounce_hint">Each sung word lifts with elastic spring pop and highlights reactive to the song’s energy.</string>
+    <string name="lyrics_motion_shinkai_glow">Cinematic Glow</string>
+    <string name="lyrics_motion_shinkai_glow_hint">Soft anime-cinema luminous bloom and trailing light sweep across active words.</string>
+    <string name="lyrics_motion_cut_impact">Editorial Cut</string>
+    <string name="lyrics_motion_cut_impact_hint">Crisp impact bar on verse entry, fleeting active-word underline, and sharp chorus punch.</string>
+    <string name="lyrics_motion_wave_drift">Floating Wave</string>
+    <string name="lyrics_motion_wave_drift_hint">Organic traveling sine wave trailing behind sung words with gentle duet drift.</string>
+    <string name="lyrics_motion_scene_sync">Ambient Harmony</string>
+    <string name="lyrics_motion_scene_sync_hint">Automatically harmonizes lyric motion with your active ambient scene.</string>
+    <string name="lyrics_motion_classic">Classic</string>
+    <string name="lyrics_motion_classic_hint">Original clean horizontal word sweep with no extra motion.</string>
     <string name="settings_waveform_seekbar">Waveform seek bar</string>
     <string name="settings_waveform_seekbar_hint">Show the real acoustic silhouette for local tracks</string>
     <string name="settings_language">Language</string>

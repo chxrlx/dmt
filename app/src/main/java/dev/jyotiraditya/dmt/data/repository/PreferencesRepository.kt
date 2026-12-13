@@ -14,6 +14,7 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_COMPLETED_ALBUMS
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_DOUBLE_TAP_SEEK
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_LONG_PRESS
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_SWIPE_SKIP
+import dev.jyotiraditya.dmt.data.source.local.KEY_DECODER_PREFERENCE
 import dev.jyotiraditya.dmt.data.source.local.KEY_GREETING_NAME
 import dev.jyotiraditya.dmt.data.source.local.KEY_GREETING_TAGLINE
 import dev.jyotiraditya.dmt.data.source.local.KEY_HAPTICS
@@ -26,6 +27,7 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_LAST_SCAN_AT
 import dev.jyotiraditya.dmt.data.source.local.KEY_LAST_SCAN_TRACKS
 import dev.jyotiraditya.dmt.data.source.local.KEY_LIBRARY_GENERATION
 import dev.jyotiraditya.dmt.data.source.local.KEY_LIBRARY_SORT
+import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_MOTION
 import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_SOURCE
 import dev.jyotiraditya.dmt.data.source.local.KEY_NORMALIZE
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES
@@ -33,6 +35,7 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_AUTO_SAVE
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_ENABLED
 import dev.jyotiraditya.dmt.data.source.local.KEY_PLAY_COUNTS
 import dev.jyotiraditya.dmt.data.source.local.KEY_ROMANIZED_LYRICS
+import dev.jyotiraditya.dmt.data.source.local.KEY_PLAYER_LAYOUT
 import dev.jyotiraditya.dmt.data.source.local.KEY_PLAYER_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_SESSION
 import dev.jyotiraditya.dmt.data.source.local.KEY_SETUP_DONE
@@ -43,6 +46,7 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_SOURCES
 import dev.jyotiraditya.dmt.data.source.local.KEY_SPEED
 import dev.jyotiraditya.dmt.data.source.local.KEY_STAT_TOTAL
 import dev.jyotiraditya.dmt.data.source.local.KEY_STOP_ON_DISMISS
+import dev.jyotiraditya.dmt.data.source.local.KEY_UI_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_WAVEFORM_SEEK_BAR
 import dev.jyotiraditya.dmt.data.source.local.decoded
 import dev.jyotiraditya.dmt.data.source.local.dmtStore
@@ -55,6 +59,8 @@ import dev.jyotiraditya.dmt.di.ApplicationScope
 import dev.jyotiraditya.dmt.domain.model.AccentColor
 import dev.jyotiraditya.dmt.domain.model.AlbumCompletion
 import dev.jyotiraditya.dmt.domain.model.AmbientScene
+import dev.jyotiraditya.dmt.domain.model.AppUiStyle
+import dev.jyotiraditya.dmt.domain.model.AudioDecoderPreference
 import dev.jyotiraditya.dmt.domain.model.CoverLongPressAction
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
 import dev.jyotiraditya.dmt.domain.model.DmtStats
@@ -62,9 +68,11 @@ import dev.jyotiraditya.dmt.domain.model.HomeSection
 import dev.jyotiraditya.dmt.domain.model.LastSession
 import dev.jyotiraditya.dmt.domain.model.LibraryScan
 import dev.jyotiraditya.dmt.domain.model.LibrarySort
+import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.OutputAudioPrefs
 import dev.jyotiraditya.dmt.domain.model.OutputDeviceProfile
+import dev.jyotiraditya.dmt.domain.model.PlayerLayout
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.domain.model.mergeAlbumCompletion
 import dev.jyotiraditya.dmt.domain.model.normalizeHomeOrder
@@ -271,6 +279,10 @@ internal fun Preferences.toSettings(): DmtSettings = DmtSettings(
     albumMode = safeGet(KEY_ALBUM_MODE) ?: false,
     outputProfilesEnabled = safeGet(KEY_OUTPUT_PROFILES_ENABLED) ?: true,
     outputProfilesAutoSave = safeGet(KEY_OUTPUT_PROFILES_AUTO_SAVE) ?: true,
+    decoderPreference = safeGet(KEY_DECODER_PREFERENCE).toEnum(AudioDecoderPreference.SYSTEM_FIRST),
+    uiStyle = safeGet(KEY_UI_STYLE).toEnum(AppUiStyle.EDITORIAL),
+    playerLayout = safeGet(KEY_PLAYER_LAYOUT).toEnum(PlayerLayout.MODULAR),
+    lyricsMotion = safeGet(KEY_LYRICS_MOTION).toEnum(LyricsMotionStyle.KINETIC_BOUNCE),
 )
 
 internal fun MutablePreferences.write(settings: DmtSettings) {
@@ -303,6 +315,10 @@ internal fun MutablePreferences.write(settings: DmtSettings) {
     this[KEY_ALBUM_MODE] = settings.albumMode
     this[KEY_OUTPUT_PROFILES_ENABLED] = settings.outputProfilesEnabled
     this[KEY_OUTPUT_PROFILES_AUTO_SAVE] = settings.outputProfilesAutoSave
+    this[KEY_DECODER_PREFERENCE] = settings.decoderPreference.name
+    this[KEY_UI_STYLE] = settings.uiStyle.name
+    this[KEY_PLAYER_LAYOUT] = settings.playerLayout.name
+    this[KEY_LYRICS_MOTION] = settings.lyricsMotion.name
 }
 
 private fun String?.toHomeOrder(): List<HomeSection> {

@@ -18,9 +18,49 @@ internal fun waveformCacheKey(
     clipStartMs: Long?,
     clipEndMs: Long?,
 ): String {
-    val raw = "v1|$trackId|$path|$durationMs|$dateModified|${clipStartMs ?: -1}|${clipEndMs ?: -1}"
+    val raw = "v2|$trackId|$path|$durationMs|$dateModified|${clipStartMs ?: -1}|${clipEndMs ?: -1}"
     val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
     return digest.joinToString("") { "%02x".format(it) }
+}
+
+/** Candidate decoder MIME types for waveform extraction, with E-AC-3 JOC fallback to base E-AC-3. */
+internal fun candidateMimesForWaveform(mime: String): List<String> =
+    if (mime.equals("audio/eac3-joc", ignoreCase = true)) {
+        listOf("audio/eac3-joc", "audio/eac3")
+    } else {
+        listOf(mime)
+    }
+
+/**
+ * Returns true when at least [minFraction] of decoded waveform bins contain finite non-zero energy.
+ */
+internal fun hasSufficientWaveformCoverage(
+    raw: FloatArray,
+    minFraction: Float = 0.25f,
+): Boolean {
+    if (raw.isEmpty()) return false
+    val required = ceil(raw.size * minFraction).toInt().coerceAtLeast(1)
+    val nonZero = raw.count { it.isFinite() && it > 1e-6f }
+    return nonZero >= required
+}
+
+/**
+ * Returns true only when compressed packet sizes carry real dynamic variation (not constant CBR frames
+ * or 1-byte padding jitter).
+ */
+internal fun isInformativeEnvelope(
+    raw: FloatArray,
+    minRelativeSpread: Float = 0.05f,
+): Boolean {
+    if (!hasSufficientWaveformCoverage(raw, minFraction = 0.5f)) return false
+    val finite = raw.filter { it.isFinite() && it > 1e-6f }.sorted()
+    if (finite.isEmpty()) return false
+    val peakMax = finite.last()
+    if (peakMax <= 1e-6f) return false
+    val lowIndex = floor((finite.size - 1) * 0.05f).toInt().coerceIn(0, finite.lastIndex)
+    val highIndex = ceil((finite.size - 1) * 0.98f).toInt().coerceIn(lowIndex, finite.lastIndex)
+    val spread = (finite[highIndex] - finite[lowIndex]) / peakMax
+    return spread >= minRelativeSpread
 }
 
 /**

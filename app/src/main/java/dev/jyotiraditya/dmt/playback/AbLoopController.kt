@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 internal class AbLoopController(
     private val scope: CoroutineScope,
-    private val player: ExoPlayer,
+    private var player: ExoPlayer,
     private val onChange: () -> Unit,
 ) {
     private var job: Job? = null
@@ -96,6 +96,20 @@ internal class AbLoopController(
         detachListener()
         state = AbLoopState()
         if (hadState) onChange()
+    }
+
+    /** Rebinds A-B monitoring to a newly swapped [newPlayer] without dropping the active loop. */
+    fun attachPlayer(newPlayer: ExoPlayer) {
+        if (player === newPlayer) return
+        job?.cancel()
+        detachListener()
+        player = newPlayer
+        if (state.hasStart || state.isActive) {
+            attachListener()
+        }
+        if (state.isActive && newPlayer.isPlaying) {
+            startMonitor()
+        }
     }
 
     fun extras(): Bundle = Bundle().apply {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,7 +83,7 @@ internal fun Transport(
     val seekBack = rememberSeekBackButtonState(player)
     val seekForward = rememberSeekForwardButtonState(player)
     val shuffle = rememberShuffleButtonState(player)
-    val repeat = rememberRepeatButtonState(player, REPEAT_MODES)
+    val repeat = rememberRepeatButtonState(player, TRANSPORT_REPEAT_MODES)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.fillMaxWidth(),
@@ -187,8 +188,139 @@ internal fun Transport(
     }
 }
 
+/** Single compact transport row used when lyrics, queue or details occupy the main stage. */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun CompactTransport(
+    player: Player,
+    steps: SeekSteps,
+    field: Color,
+    ink: Color,
+    modifier: Modifier = Modifier,
+    haptics: Boolean = LocalHapticsEnabled.current,
+    albumMode: Boolean = false,
+    onRequestSkip: ((GuardedSkip) -> Unit)? = null,
+    onShuffleLocked: () -> Unit = {},
+    onPlayButtonPlaced: (LayoutCoordinates) -> Unit = {},
+) {
+    val view = LocalView.current
+    val playPause = rememberPlayPauseButtonState(player)
+    val previous = rememberPreviousButtonState(player)
+    val next = rememberNextButtonState(player)
+    val seekBack = rememberSeekBackButtonState(player)
+    val seekForward = rememberSeekForwardButtonState(player)
+    val shuffle = rememberShuffleButtonState(player)
+    val repeat = rememberRepeatButtonState(player, TRANSPORT_REPEAT_MODES)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().height(48.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier.size(44.dp)
+                    .onGloballyPositioned(onPlayButtonPlaced)
+                    .pressable(
+                        onClick = {
+                            DmtHaptics.click(view, haptics)
+                            playPause.onClick()
+                        },
+                        enabled = playPause.isEnabled,
+                        sink = PLAY_PRESS_SCALE,
+                        label = stringResource(playPause.label),
+                    )
+                    .background(ink),
+        ) {
+            DmtIcon(icon = playPause.icon, tint = field, size = 24.dp)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        IconTap(
+            icon = DmtIcons.Prev,
+            description = stringResource(R.string.player_previous),
+            onClick = {
+                if (onRequestSkip != null) {
+                    onRequestSkip(GuardedSkip.PREVIOUS)
+                } else {
+                    DmtHaptics.click(view, haptics)
+                    previous.onClick()
+                }
+            },
+            onHold = {
+                DmtHaptics.tick(view, haptics)
+                seekBack.onClick()
+                steps.onStep(-seekBack.seekBackAmountMs)
+            },
+            enabled = previous.isEnabled,
+            ink = ink,
+            size = 40.dp,
+            iconSize = 24.dp,
+        )
+        IconTap(
+            icon = DmtIcons.Next,
+            description = stringResource(R.string.player_next),
+            onClick = {
+                if (onRequestSkip != null) {
+                    onRequestSkip(GuardedSkip.NEXT)
+                } else {
+                    DmtHaptics.click(view, haptics)
+                    next.onClick()
+                }
+            },
+            onHold = {
+                DmtHaptics.tick(view, haptics)
+                seekForward.onClick()
+                steps.onStep(seekForward.seekForwardAmountMs)
+            },
+            enabled = next.isEnabled,
+            ink = ink,
+            size = 40.dp,
+            iconSize = 24.dp,
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        IconTap(
+            icon = DmtIcons.Shuffle,
+            description = stringResource(R.string.player_shuffle),
+            active = !albumMode && shuffle.shuffleOn,
+            onClick = {
+                if (albumMode) {
+                    DmtHaptics.thresholdDeactivate(view, haptics)
+                    onShuffleLocked()
+                } else {
+                    DmtHaptics.tick(view, haptics)
+                    shuffle.onClick()
+                }
+            },
+            enabled = shuffle.isEnabled,
+            ink = ink,
+            field = field,
+            size = 40.dp,
+            iconSize = 20.dp,
+            modifier = Modifier.graphicsLayer { alpha = if (albumMode) 0.36f else 1f },
+        )
+        IconTap(
+            icon =
+                if (repeat.repeatModeState == Player.REPEAT_MODE_ONE) {
+                    DmtIcons.RepeatOne
+                } else {
+                    DmtIcons.Repeat
+                },
+            description = stringResource(R.string.player_repeat),
+            active = repeat.repeatModeState != Player.REPEAT_MODE_OFF,
+            onClick = {
+                DmtHaptics.tick(view, haptics)
+                repeat.onClick()
+            },
+            enabled = repeat.isEnabled,
+            ink = ink,
+            field = field,
+            size = 40.dp,
+            iconSize = 20.dp,
+        )
+    }
+}
+
 /** The repeat modes a tap steps through, in order. */
-private val REPEAT_MODES =
+internal val TRANSPORT_REPEAT_MODES =
     listOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL, Player.REPEAT_MODE_ONE)
 
 /** The icon for what a tap does: play, or pause. */
@@ -241,6 +373,46 @@ internal fun Extras(
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(PlayerDimens.ToggleGap),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        PlayerUtilityChips(
+            state = state,
+            player = player,
+            field = field,
+            ink = ink,
+            actions = actions,
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(PlayerDimens.ToggleGap, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier.widthIn(min = PlayerDimens.QueueTarget)
+                    .pressable(onClick = onOpenQueue, label = stringResource(R.string.queue_title))
+                    .padding(vertical = PlayerDimens.ToggleGap),
+        ) {
+            val left = (state.queue.size - state.queuePosition - 1).coerceAtLeast(0)
+            if (left > 0) Text(text = "$left", style = Numerals, color = ink.secondary(field))
+            DmtIcon(icon = DmtIcons.Queue, tint = ink, size = PlayerDimens.QueueGlyph)
+        }
+    }
+}
+
+/** Sleep timer, speed, album mode and moments/A-B chips with their shared modal sheets. */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun PlayerUtilityChips(
+    state: NowPlayingUiState,
+    player: Player,
+    field: Color,
+    ink: Color,
+    actions: NowPlayingActions,
+    modifier: Modifier = Modifier,
+    spacing: Dp = PlayerDimens.ToggleGap,
+) {
     var sheet by rememberSaveable { mutableStateOf<ExtraSheet?>(null) }
     var sharingMoment by remember { mutableStateOf<TrackMoment?>(null) }
     val speed = rememberPlaybackSpeedState(player).playbackSpeed
@@ -255,9 +427,9 @@ internal fun Extras(
             albumSectionsForTracks(album.tracks)[track.id]
         }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(PlayerDimens.ToggleGap),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
     ) {
         IconChip(
             icon = DmtIcons.Sleep,
@@ -322,19 +494,6 @@ internal fun Extras(
             ink = ink,
             field = field,
         )
-        Spacer(modifier = Modifier.weight(1f))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(PlayerDimens.ToggleGap, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier.widthIn(min = PlayerDimens.QueueTarget)
-                    .pressable(onClick = onOpenQueue, label = stringResource(R.string.queue_title))
-                    .padding(vertical = PlayerDimens.ToggleGap),
-        ) {
-            val left = (state.queue.size - state.queuePosition - 1).coerceAtLeast(0)
-            if (left > 0) Text(text = "$left", style = Numerals, color = ink.secondary(field))
-            DmtIcon(icon = DmtIcons.Queue, tint = ink, size = PlayerDimens.QueueGlyph)
-        }
     }
     when (sheet) {
         ExtraSheet.SLEEP -> SleepSheet(state, actions, onDismiss = { sheet = null })

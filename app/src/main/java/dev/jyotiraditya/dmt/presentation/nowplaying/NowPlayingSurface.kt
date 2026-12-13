@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import dev.jyotiraditya.dmt.domain.model.PlayerLayout
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.ui.adaptive.windowShape
 import dev.jyotiraditya.dmt.ui.components.Artwork
@@ -56,7 +57,10 @@ fun NowPlayingSurface(
     onOpenArtist: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val layout = state.settings.playerLayout
     val pager = rememberPagerState(pageCount = { PlayerPage.entries.size })
+    var stage by remember { mutableStateOf(PlayerStage.COVER) }
+    var liveLevel by remember { mutableStateOf(LiveLyricsLevel.PREVIEW) }
     val wide = windowShape().wide
     val peekPx = with(density) { peek.toPx() }
     var height by remember { mutableIntStateOf(0) }
@@ -66,19 +70,28 @@ fun NowPlayingSurface(
         if (travel <= 0f) 0f else (1f - sheet.requireOffset() / travel).coerceIn(0f, 1f)
     }
 
-    // Returns to the playing page once collapsed.
+    // Returns to the playing page / cover stage once collapsed.
     LaunchedEffect(pager) {
         snapshotFlow { progress() == 0f }
             .collect { collapsed ->
-                if (collapsed) pager.scrollToPage(PlayerPage.PLAYING.ordinal)
+                if (collapsed) {
+                    pager.scrollToPage(PlayerPage.PLAYING.ordinal)
+                    stage = PlayerStage.COVER
+                    liveLevel = LiveLyricsLevel.PREVIEW
+                }
             }
     }
     // Shows online lyrics as soon as they arrive.
-    LaunchedEffect(state.lyrics.lyrics, state.lyrics.fetching) {
+    LaunchedEffect(state.lyrics.lyrics, state.lyrics.fetching, layout) {
         val expanded = sheet.currentValue == SheetValue.Expanded
         val lyrics = state.lyrics
         if (lyrics.lyrics != null && lyrics.showingFrom?.online == true && expanded) {
-            pager.animateScrollToPage(PlayerPage.LYRICS.ordinal)
+            when (layout) {
+                PlayerLayout.TABS -> pager.animateScrollToPage(PlayerPage.LYRICS.ordinal)
+                PlayerLayout.MORPHING, PlayerLayout.MODULAR -> stage = PlayerStage.LYRICS
+                PlayerLayout.LIVE_LYRICS ->
+                    if (liveLevel == LiveLyricsLevel.PREVIEW) liveLevel = LiveLyricsLevel.DUO
+            }
         }
     }
 
@@ -92,12 +105,16 @@ fun NowPlayingSurface(
         )
     var content by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var coverInContent by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(state.settings.playerStyle) { coverInContent = null }
+    LaunchedEffect(state.settings.playerStyle, layout) { coverInContent = null }
     val showFull by remember { derivedStateOf { progress() > 0.001f } }
     val showMini by remember { derivedStateOf { progress() < 0.38f } }
     val ownsSystemBars by remember { derivedStateOf { progress() > 0.5f } }
     val moving by remember { derivedStateOf { progress() > 0.001f && progress() < 0.999f } }
-    val coverShown = wide || pager.currentPage == PlayerPage.PLAYING.ordinal
+    val coverShown =
+        wide ||
+            (layout == PlayerLayout.TABS && pager.currentPage == PlayerPage.PLAYING.ordinal) ||
+            ((layout == PlayerLayout.MORPHING || layout == PlayerLayout.MODULAR) && stage == PlayerStage.COVER) ||
+            (layout == PlayerLayout.LIVE_LYRICS && liveLevel == LiveLyricsLevel.PREVIEW)
     val flightTarget = coverInContent?.takeIf { moving && coverShown }
     val isVinyl = state.settings.playerStyle == PlayerStyle.VINYL
     val playing = rememberIsPlaying(player)
@@ -114,26 +131,98 @@ fun NowPlayingSurface(
                 },
     ) {
         if (showFull) {
-            NowPlayingScreen(
-                state = state,
-                player = player,
-                field = field,
-                actions = actions,
-                pager = pager,
-                ownsSystemBars = ownsSystemBars,
-                coverHidden = flightTarget != null,
-                turntable = turntable,
-                sheetProgress = progress,
-                onCoverPlaced = { cover ->
-                    content
-                        ?.takeIf { it.isAttached }
-                        ?.let {
-                            coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
-                        }
-                },
-                onCollapse = { onExpand(false) },
-                onOpenArtist = onOpenArtist,
-            )
+            when (layout) {
+                PlayerLayout.TABS ->
+                    NowPlayingScreen(
+                        state = state,
+                        player = player,
+                        field = field,
+                        actions = actions,
+                        pager = pager,
+                        ownsSystemBars = ownsSystemBars,
+                        coverHidden = flightTarget != null,
+                        turntable = turntable,
+                        sheetProgress = progress,
+                        onCoverPlaced = { cover ->
+                            content
+                                ?.takeIf { it.isAttached }
+                                ?.let {
+                                    coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
+                                }
+                        },
+                        onCollapse = { onExpand(false) },
+                        onOpenArtist = onOpenArtist,
+                    )
+
+                PlayerLayout.MORPHING ->
+                    MorphingPlayerScreen(
+                        state = state,
+                        player = player,
+                        field = field,
+                        actions = actions,
+                        stage = stage,
+                        onStageChange = { stage = it },
+                        ownsSystemBars = ownsSystemBars,
+                        coverHidden = flightTarget != null,
+                        turntable = turntable,
+                        sheetProgress = progress,
+                        onCoverPlaced = { cover ->
+                            content
+                                ?.takeIf { it.isAttached }
+                                ?.let {
+                                    coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
+                                }
+                        },
+                        onCollapse = { onExpand(false) },
+                        onOpenArtist = onOpenArtist,
+                    )
+
+                PlayerLayout.LIVE_LYRICS ->
+                    LiveLyricsPlayerScreen(
+                        state = state,
+                        player = player,
+                        field = field,
+                        actions = actions,
+                        level = liveLevel,
+                        onLevelChange = { liveLevel = it },
+                        ownsSystemBars = ownsSystemBars,
+                        coverHidden = flightTarget != null,
+                        turntable = turntable,
+                        sheetProgress = progress,
+                        onCoverPlaced = { cover ->
+                            content
+                                ?.takeIf { it.isAttached }
+                                ?.let {
+                                    coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
+                                }
+                        },
+                        onCollapse = { onExpand(false) },
+                        onOpenArtist = onOpenArtist,
+                    )
+
+                PlayerLayout.MODULAR ->
+                    ModularPlayerScreen(
+                        state = state,
+                        player = player,
+                        field = field,
+                        actions = actions,
+                        stage = stage,
+                        onStageChange = { stage = it },
+                        ownsSystemBars = ownsSystemBars,
+                        coverHidden = flightTarget != null,
+                        turntable = turntable,
+                        sheetProgress = progress,
+                        onCoverPlaced = { cover ->
+                            content
+                                ?.takeIf { it.isAttached }
+                                ?.let {
+                                    coverInContent = it.localBoundingBoxOf(cover, clipBounds = false)
+                                }
+                        },
+                        onCollapse = { onExpand(false) },
+                        onOpenArtist = onOpenArtist,
+                    )
+            }
         }
         if (showMini) {
             MiniPlayer(

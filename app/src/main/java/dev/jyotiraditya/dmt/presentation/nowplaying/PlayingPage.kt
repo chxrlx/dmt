@@ -191,7 +191,7 @@ internal fun PlayingPage(
 }
 
 /** Smoothly reveals an expanded-player control block along a staggered sheet progress window. */
-private fun Modifier.revealStep(
+internal fun Modifier.revealStep(
     progress: () -> Float,
     start: Float,
     end: Float,
@@ -469,7 +469,7 @@ private fun SeekReadout(player: Player, stepMs: Long, modifier: Modifier = Modif
 
 /** Title and credit on one line each; a long title scrolls so the layout never shifts. */
 @Composable
-private fun TrackTitle(
+internal fun TrackTitle(
     state: NowPlayingUiState,
     ink: Color,
     dim: Color,
@@ -521,7 +521,7 @@ private fun TrackTitle(
 /** The seek bar with elapsed and remaining time, and the track's tags between them. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun SeekRow(
+internal fun SeekRow(
     state: NowPlayingUiState,
     player: Player,
     field: Color,
@@ -624,7 +624,7 @@ private const val CUE_TAG_TINT = 0.18f
 
 /** The quality badge and, for a track cut from a cue sheet, a cue tag beside it. */
 @Composable
-private fun TrackTags(
+internal fun TrackTags(
     quality: AudioQuality?,
     cue: Boolean,
     ink: Color,
@@ -646,7 +646,7 @@ private fun TrackTags(
 
 /** Soft confirmation bar displayed briefly when trying to skip a track in Album Mode. */
 @Composable
-private fun SkipGuardBar(
+internal fun SkipGuardBar(
     armed: ArmedSkip?,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,

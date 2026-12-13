@@ -10,6 +10,7 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_COMPLETED_ALBUMS
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_DOUBLE_TAP_SEEK
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_LONG_PRESS
 import dev.jyotiraditya.dmt.data.source.local.KEY_COVER_SWIPE_SKIP
+import dev.jyotiraditya.dmt.data.source.local.KEY_DECODER_PREFERENCE
 import dev.jyotiraditya.dmt.data.source.local.KEY_GREETING_NAME
 import dev.jyotiraditya.dmt.data.source.local.KEY_GREETING_TAGLINE
 import dev.jyotiraditya.dmt.data.source.local.KEY_HAPTICS
@@ -17,26 +18,33 @@ import dev.jyotiraditya.dmt.data.source.local.KEY_HIDDEN_FOLDERS
 import dev.jyotiraditya.dmt.data.source.local.KEY_HIDDEN_HOME_SECTIONS
 import dev.jyotiraditya.dmt.data.source.local.KEY_HOME_ORDER
 import dev.jyotiraditya.dmt.data.source.local.KEY_LIBRARY_SORT
+import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_MOTION
 import dev.jyotiraditya.dmt.data.source.local.KEY_LYRICS_SOURCE
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_AUTO_SAVE
 import dev.jyotiraditya.dmt.data.source.local.KEY_OUTPUT_PROFILES_ENABLED
+import dev.jyotiraditya.dmt.data.source.local.KEY_PLAYER_LAYOUT
 import dev.jyotiraditya.dmt.data.source.local.KEY_PLAYER_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_SESSION
+import dev.jyotiraditya.dmt.data.source.local.KEY_UI_STYLE
 import dev.jyotiraditya.dmt.data.source.local.KEY_WAVEFORM_SEEK_BAR
 import dev.jyotiraditya.dmt.data.source.local.decoded
 import dev.jyotiraditya.dmt.data.source.local.encode
 import dev.jyotiraditya.dmt.domain.model.AccentColor
 import dev.jyotiraditya.dmt.domain.model.AlbumCompletion
 import dev.jyotiraditya.dmt.domain.model.AmbientScene
+import dev.jyotiraditya.dmt.domain.model.AppUiStyle
+import dev.jyotiraditya.dmt.domain.model.AudioDecoderPreference
 import dev.jyotiraditya.dmt.domain.model.CoverLongPressAction
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
 import dev.jyotiraditya.dmt.domain.model.HomeSection
 import dev.jyotiraditya.dmt.domain.model.LastSession
 import dev.jyotiraditya.dmt.domain.model.LibrarySort
+import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
 import dev.jyotiraditya.dmt.domain.model.LyricsSource
 import dev.jyotiraditya.dmt.domain.model.OutputDeviceKind
 import dev.jyotiraditya.dmt.domain.model.OutputDeviceProfile
+import dev.jyotiraditya.dmt.domain.model.PlayerLayout
 import dev.jyotiraditya.dmt.domain.model.PlayerStyle
 import dev.jyotiraditya.dmt.domain.model.normalizeHomeOrder
 import org.junit.Assert.assertEquals
@@ -366,5 +374,114 @@ class PreferencesRepositoryTest {
         val malformedProfiles =
             preferencesOf(intPreferencesKey("output_profiles") to 9).outputProfiles()
         assertEquals(emptyMap<String, OutputDeviceProfile>(), malformedProfiles)
+    }
+
+    @Test
+    fun `decoder preference defaults to SYSTEM_FIRST, round-trips entries and ignores malformed values`() {
+        assertEquals(AudioDecoderPreference.SYSTEM_FIRST, preferencesOf().toSettings().decoderPreference)
+
+        val bundled =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(decoderPreference = AudioDecoderPreference.BUNDLED_FIRST))
+            }
+        assertEquals("BUNDLED_FIRST", bundled[KEY_DECODER_PREFERENCE])
+        assertEquals(AudioDecoderPreference.BUNDLED_FIRST, bundled.toSettings().decoderPreference)
+
+        val systemOnly =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(decoderPreference = AudioDecoderPreference.SYSTEM_ONLY))
+            }
+        assertEquals(AudioDecoderPreference.SYSTEM_ONLY, systemOnly.toSettings().decoderPreference)
+
+        val malformedString =
+            preferencesOf(stringPreferencesKey("decoder_preference") to "UNKNOWN").toSettings()
+        assertEquals(AudioDecoderPreference.SYSTEM_FIRST, malformedString.decoderPreference)
+
+        val malformedType =
+            preferencesOf(intPreferencesKey("decoder_preference") to 3).toSettings()
+        assertEquals(AudioDecoderPreference.SYSTEM_FIRST, malformedType.decoderPreference)
+    }
+
+    @Test
+    fun `ui style defaults to EDITORIAL, round-trips entries and ignores malformed values`() {
+        assertEquals(AppUiStyle.EDITORIAL, preferencesOf().toSettings().uiStyle)
+
+        val classic =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(uiStyle = AppUiStyle.CLASSIC))
+            }
+        assertEquals("CLASSIC", classic[KEY_UI_STYLE])
+        assertEquals(AppUiStyle.CLASSIC, classic.toSettings().uiStyle)
+
+        val malformedString =
+            preferencesOf(stringPreferencesKey("ui_style") to "FUTURE").toSettings()
+        assertEquals(AppUiStyle.EDITORIAL, malformedString.uiStyle)
+
+        val malformedType =
+            preferencesOf(intPreferencesKey("ui_style") to 7).toSettings()
+        assertEquals(AppUiStyle.EDITORIAL, malformedType.uiStyle)
+    }
+
+    @Test
+    fun `player layout defaults to MODULAR, round-trips entries and ignores malformed values`() {
+        assertEquals(PlayerLayout.MODULAR, preferencesOf().toSettings().playerLayout)
+
+        val tabs =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(playerLayout = PlayerLayout.TABS))
+            }
+        assertEquals("TABS", tabs[KEY_PLAYER_LAYOUT])
+        assertEquals(PlayerLayout.TABS, tabs.toSettings().playerLayout)
+
+        val morphing =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(playerLayout = PlayerLayout.MORPHING))
+            }
+        assertEquals("MORPHING", morphing[KEY_PLAYER_LAYOUT])
+        assertEquals(PlayerLayout.MORPHING, morphing.toSettings().playerLayout)
+
+        val liveLyrics =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(playerLayout = PlayerLayout.LIVE_LYRICS))
+            }
+        assertEquals("LIVE_LYRICS", liveLyrics[KEY_PLAYER_LAYOUT])
+        assertEquals(PlayerLayout.LIVE_LYRICS, liveLyrics.toSettings().playerLayout)
+
+        val modular =
+            preferencesOf().toMutablePreferences().apply {
+                write(DmtSettings(playerLayout = PlayerLayout.MODULAR))
+            }
+        assertEquals("MODULAR", modular[KEY_PLAYER_LAYOUT])
+        assertEquals(PlayerLayout.MODULAR, modular.toSettings().playerLayout)
+
+        val malformedString =
+            preferencesOf(stringPreferencesKey("player_layout") to "UNKNOWN").toSettings()
+        assertEquals(PlayerLayout.MODULAR, malformedString.playerLayout)
+
+        val malformedType =
+            preferencesOf(intPreferencesKey("player_layout") to 5).toSettings()
+        assertEquals(PlayerLayout.MODULAR, malformedType.playerLayout)
+    }
+
+    @Test
+    fun `lyrics motion defaults to KINETIC_BOUNCE, round-trips all styles and ignores malformed values`() {
+        assertEquals(LyricsMotionStyle.KINETIC_BOUNCE, preferencesOf().toSettings().lyricsMotion)
+
+        for (style in LyricsMotionStyle.entries) {
+            val saved =
+                preferencesOf().toMutablePreferences().apply {
+                    write(DmtSettings(lyricsMotion = style))
+                }
+            assertEquals(style.name, saved[KEY_LYRICS_MOTION])
+            assertEquals(style, saved.toSettings().lyricsMotion)
+        }
+
+        val malformedString =
+            preferencesOf(stringPreferencesKey("lyrics_motion") to "UNKNOWN").toSettings()
+        assertEquals(LyricsMotionStyle.KINETIC_BOUNCE, malformedString.lyricsMotion)
+
+        val malformedType =
+            preferencesOf(intPreferencesKey("lyrics_motion") to 9).toSettings()
+        assertEquals(LyricsMotionStyle.KINETIC_BOUNCE, malformedType.lyricsMotion)
     }
 }

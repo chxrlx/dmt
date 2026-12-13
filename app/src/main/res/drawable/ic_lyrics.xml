@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Sharp, lyrics lines, Apache 2.0 licence. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- The symbols are drawn in a 0,-960 viewBox. -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M80-80v-800h800v640H240L80-80Zm130-232h598v-496H152v554l58-58Zm50-108h260v-68H260v68Zm0-130h440v-68H260v68Zm0-130h440v-68H260v68Z" />
+    </group>
+</vector>

@@ -31,7 +31,7 @@ internal fun fadeLevel(progress: Float): Float {
 @OptIn(UnstableApi::class)
 internal class SleepTimer(
     private val scope: CoroutineScope,
-    private val player: ExoPlayer,
+    private var player: ExoPlayer,
     private val onLevel: (Float) -> Unit,
     private val onChange: (SleepTimer) -> Unit,
 ) {
@@ -73,9 +73,26 @@ internal class SleepTimer(
         onChange(this)
     }
 
+    /** Cancels any active sleep timer and stops the listener. */
     fun cancel() {
         stop()
         onChange(this)
+    }
+
+    /** Rebinds this timer to a newly swapped [newPlayer] while preserving any active end-of-song fade. */
+    fun attachPlayer(newPlayer: ExoPlayer) {
+        if (player === newPlayer) return
+        val activeSongEnd = endAt != null && finishSong
+        if (activeSongEnd) {
+            player.removeListener(songEnd)
+            player.pauseAtEndOfMediaItems = false
+        }
+        player = newPlayer
+        if (activeSongEnd) {
+            newPlayer.pauseAtEndOfMediaItems = true
+            newPlayer.addListener(songEnd)
+            scheduleSongFade()
+        }
     }
 
     private fun start(endAt: Long, finishSong: Boolean) {

@@ -90,6 +90,12 @@
     <string name="crate_badge_rediscover">De tu estantería</string>
     <string name="crate_counter">%1$d / %2$d</string>
     <string name="crate_meta">%1$s · %2$s</string>
+    <string name="home_editorial_eyebrow_playing">SONANDO AHORA</string>
+    <string name="home_editorial_eyebrow_collection">TU COLECCIÓN</string>
+    <string name="home_editorial_shuffle_short">Aleatorio</string>
+    <string name="home_editorial_capsule_hint">Mapa de escucha</string>
+    <string name="home_editorial_discover_eyebrow">CAJÓN</string>
+    <string name="home_editorial_play_album">Reproducir %1$s</string>
 
     <!-- Search -->
     <string name="search_hint">Canciones, álbumes, artistas</string>
@@ -102,6 +108,15 @@
     <string name="library_empty_local">No se encontraron canciones en este dispositivo. Vuelve a escanear desde Ajustes o cambia de fuente.</string>
     <string name="library_scan_failed_local">No se pudo leer la música de este dispositivo. Revisa los permisos y vuelve a escanear.</string>
     <string name="library_cue_tag">Cue</string>
+    <string name="library_grid_toggle">Cambiar columnas</string>
+    <string name="detail_kind_album">ÁLBUM</string>
+    <string name="detail_kind_artist">ARTISTA</string>
+    <string name="detail_kind_playlist">LISTA</string>
+    <string name="detail_kind_genre">GÉNERO</string>
+    <string name="detail_kind_folder">CARPETA</string>
+    <string name="detail_section_discography">Discografía</string>
+    <string name="detail_section_tracks">Canciones</string>
+    <string name="detail_disc_heading">DISCO %1$02d</string>
     <string name="library_cue_from">De un archivo cue</string>
 
     <!-- Sort -->
@@ -217,7 +232,7 @@
     <string name="lyrics_source_tap">Toca para buscar</string>
     <string name="lyrics_source_none_online">No se encontró nada</string>
     <string name="lyrics_source_unreachable">Sin conexión</string>
-    <string name="lyrics_timing_word">Por palabra</string>
+    <string name="lyrics_timing_word">Sincronizada</string>
     <string name="lyrics_timing_line">Por línea</string>
     <string name="lyrics_timing_plain">Texto plano</string>
 
@@ -286,6 +301,18 @@
     <string name="settings_section_look">Apariencia</string>
     <string name="settings_section_library">Biblioteca</string>
     <string name="settings_section_about">Acerca de</string>
+    <string name="settings_ui_style">Estilo de interfaz</string>
+    <string name="ui_style_editorial">Editorial</string>
+    <string name="ui_style_editorial_hint">Diseño plano mejor organizado con navegación cinética, parallax y acentos según la portada</string>
+    <string name="ui_style_classic">Clásica</string>
+    <string name="ui_style_classic_hint">Diseño y transiciones originales de dmt</string>
+    <string name="settings_audio_decoder">Decodificador de audio</string>
+    <string name="decoder_system_first">Sistema primero</string>
+    <string name="decoder_system_first_hint">Usa los decodificadores del dispositivo (incluyendo Dolby/hardware) y el motor integrado como respaldo</string>
+    <string name="decoder_bundled_first">Reproductor primero (FFmpeg)</string>
+    <string name="decoder_bundled_first_hint">Prioriza los decodificadores integrados del reproductor y usa los del sistema solo si el formato los requiere (como AC-4)</string>
+    <string name="decoder_system_only">Solo sistema</string>
+    <string name="decoder_system_only_hint">Usa únicamente los decodificadores del dispositivo y desactiva los integrados del reproductor</string>
     <string name="settings_volume_levelling">Nivelación de volumen</string>
     <string name="settings_volume_levelling_hint">Iguala la sonoridad entre canciones</string>
     <string name="settings_stop_on_dismiss">Detener al cerrar</string>
@@ -307,7 +334,38 @@
     <string name="cover_long_press_off">No hacer nada</string>
     <string name="settings_accent">Color de énfasis</string>
     <string name="settings_player_style">Estilo del reproductor</string>
+    <string name="settings_player_layout">Disposición del reproductor</string>
+    <string name="player_layout_morphing">Escenario Morphing</string>
+    <string name="player_layout_morphing_hint">Letra viva flotante bajo la portada y transporte morfeable; al abrir vistas la portada se contrae arriba.</string>
+    <string name="player_layout_live_lyrics">Doble Plano · Letras Vivas</string>
+    <string name="player_layout_live_lyrics_hint">Tarjeta acentuada de letras vivas y transporte de anillo expansivo que pasa a modo Dúo y modo Enfoque.</string>
+    <string name="player_layout_modular">Consola Modular Plana</string>
+    <string name="player_layout_modular_hint">Rack fijo de teclas Hi-Fi con visor OLED de letras vivas y escenario superior intercambiable.</string>
+    <string name="player_layout_tabs">Pestañas clásicas</string>
+    <string name="player_layout_tabs_hint">Disposición original de cuatro pestañas entre Reproduciendo, Letras, A continuación y Detalles.</string>
+    <string name="player_back_to_cover">Ver portada</string>
+    <string name="player_dock_cover">Portada</string>
+    <string name="player_dock_queue">Cola</string>
+    <string name="lyrics_word_synced_badge">Sincronizada</string>
+    <string name="lyrics_preview_empty">Sin letras aún · Toca para buscar</string>
+    <string name="lyrics_preview_expand">Abrir letras</string>
+    <string name="lyrics_focus_enter">Enfoque</string>
+    <string name="lyrics_focus_exit">Dúo</string>
+    <string name="lyrics_preview_interlude">• • •</string>
     <string name="settings_ambient_scene">Escena ambiental</string>
+    <string name="settings_lyrics_motion">Animación de letras</string>
+    <string name="lyrics_motion_kinetic_bounce">Impulso Opening</string>
+    <string name="lyrics_motion_kinetic_bounce_hint">Cada palabra cantada se eleva con resorte elástico y brillo que reacciona a la energía de la canción.</string>
+    <string name="lyrics_motion_shinkai_glow">Resplandor Cinematográfico</string>
+    <string name="lyrics_motion_shinkai_glow_hint">Halo luminoso suave estilo cine anime con destello de luz que recorre cada palabra activa.</string>
+    <string name="lyrics_motion_cut_impact">Corte Editorial</string>
+    <string name="lyrics_motion_cut_impact_hint">Barra vertical de impacto al iniciar cada verso, subrayado fugaz en la palabra activa y golpe seco en coros.</string>
+    <string name="lyrics_motion_wave_drift">Onda Flotante</string>
+    <string name="lyrics_motion_wave_drift_hint">Onda senoidal orgánica que viaja detrás de cada palabra cantada con deriva suave en duetos.</string>
+    <string name="lyrics_motion_scene_sync">Armonía Ambiental</string>
+    <string name="lyrics_motion_scene_sync_hint">Adapta automáticamente el movimiento de la letra a tu escena ambiental activa.</string>
+    <string name="lyrics_motion_classic">Clásico</string>
+    <string name="lyrics_motion_classic_hint">Barrido horizontal limpio original sin efectos adicionales.</string>
     <string name="settings_waveform_seekbar">Barra con forma de onda</string>
     <string name="settings_waveform_seekbar_hint">Muestra la silueta acústica real en canciones locales</string>
     <string name="settings_language">Idioma</string>

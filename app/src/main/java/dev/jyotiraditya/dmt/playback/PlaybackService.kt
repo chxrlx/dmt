@@ -41,6 +41,7 @@ import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
 import dev.jyotiraditya.dmt.data.repository.TrackMediaRepository
 import dev.jyotiraditya.dmt.domain.model.ActiveAudioDecoder
 import dev.jyotiraditya.dmt.domain.model.AlbumRunTracker
+import dev.jyotiraditya.dmt.domain.model.AudioDecoderPreference
 import dev.jyotiraditya.dmt.domain.model.AudioOutputDevice
 import dev.jyotiraditya.dmt.domain.model.LastSession
 import dev.jyotiraditya.dmt.domain.model.LibrarySnapshot
@@ -120,6 +121,11 @@ class PlaybackService : MediaLibraryService() {
     private var lastObservedSpeed = 1f
     private var applyingOutputProfile = false
     private var settingsReady = false
+    private lateinit var activePlayer: ExoPlayer
+    private var activeDecoderPreference = AudioDecoderPreference.SYSTEM_FIRST
+    private var playerStatsListener: AnalyticsListener? = null
+    private var playerDecoderListener: AnalyticsListener? = null
+    private var playerListener: Player.Listener? = null
     private val playbackMetaByTrackId = LinkedHashMap<Long, TrackPlaybackSnapshot>()
 
     private data class TrackPlaybackSnapshot(
@@ -149,11 +155,15 @@ class PlaybackService : MediaLibraryService() {
             },
         )
 
-        val player = buildMusicPlayer(dataSourceFactory)
+        activeDecoderPreference =
+            preferencesRepository.loadedSettings.value?.decoderPreference
+                ?: AudioDecoderPreference.SYSTEM_FIRST
+        val player = buildMusicPlayer(dataSourceFactory, activeDecoderPreference)
+        activePlayer = player
         sleepTimer =
             SleepTimer(
                 scope = scope,
-                player = player,
+                player = activePlayer,
                 onLevel = { level ->
                     fadeLevel = level
                     applyVolume()
@@ -163,16 +173,14 @@ class PlaybackService : MediaLibraryService() {
         abLoopController =
             AbLoopController(
                 scope = scope,
-                player = player,
+                player = activePlayer,
                 onChange = { publishSessionExtras() },
             )
-        player.addAnalyticsListener(playStatsListener())
-        player.addAnalyticsListener(activeDecoderListener())
-        player.addListener(sessionListener(player))
-        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+        attachPlayerListeners(activePlayer)
+        if (activePlayer.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
             broadcastEffectSession(
                 AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION,
-                player.audioSessionId,
+                activePlayer.audioSessionId,
             )
         }
 
@@ -186,16 +194,16 @@ class PlaybackService : MediaLibraryService() {
                 abLoopController = abLoopController,
                 library = ::library,
                 onQueueReplaced = { queueReplaced = true },
-                onAlbumModeSet = { enabled -> applyAlbumMode(player, enabled) },
+                onAlbumModeSet = { enabled -> applyAlbumMode(activePlayer, enabled) },
             )
         // Covers are decoded no larger than the notification and Android Auto show them.
         val artworkLoader =
             DataSourceBitmapLoader.Builder(this).setMaximumOutputDimension(1024).build()
         mediaSession =
-            MediaLibrarySession.Builder(this, player, callback)
+            MediaLibrarySession.Builder(this, activePlayer, callback)
                 .setBitmapLoader(FreshCopyBitmapLoader(CacheBitmapLoader(artworkLoader)))
                 .setSessionActivity(sessionActivity())
-                .setMediaButtonPreferences(sessionButtons(player))
+                .setMediaButtonPreferences(sessionButtons(activePlayer))
                 .build()
 
         scope.launch {
@@ -209,12 +217,15 @@ class PlaybackService : MediaLibraryService() {
             outputProfilesEnabled = initialSettings.outputProfilesEnabled
             outputProfilesAutoSave = initialSettings.outputProfilesAutoSave
             lastObservedSpeed = steppedSpeed(preferencesRepository.savedSpeed())
-            if (albumMode != initialSettings.albumMode) {
-                applyAlbumMode(player, initialSettings.albumMode)
+            if (initialSettings.decoderPreference != activeDecoderPreference) {
+                swapPlayer(initialSettings.decoderPreference)
             }
-            applyPlaybackParameters(player, lastObservedSpeed, keepPitch)
+            if (albumMode != initialSettings.albumMode) {
+                applyAlbumMode(activePlayer, initialSettings.albumMode)
+            }
+            applyPlaybackParameters(activePlayer, lastObservedSpeed, keepPitch)
             if (normalizeVolume) {
-                applyReplayGain(player.currentMediaItem)
+                applyReplayGain(activePlayer.currentMediaItem)
             }
             settingsReady = true
 
@@ -223,18 +234,21 @@ class PlaybackService : MediaLibraryService() {
                     stopOnDismiss = settings.stopOnDismiss
                     outputProfilesEnabled = settings.outputProfilesEnabled
                     outputProfilesAutoSave = settings.outputProfilesAutoSave
+                    if (settings.decoderPreference != activeDecoderPreference) {
+                        swapPlayer(settings.decoderPreference)
+                    }
                     if (albumMode != settings.albumMode) {
-                        applyAlbumMode(player, settings.albumMode)
+                        applyAlbumMode(activePlayer, settings.albumMode)
                     }
                     val normChanged = normalizeVolume != settings.normalizeVolume
                     val pitchChanged = keepPitch != settings.keepPitch
                     if (normChanged) {
                         normalizeVolume = settings.normalizeVolume
-                        applyReplayGain(player.currentMediaItem)
+                        applyReplayGain(activePlayer.currentMediaItem)
                     }
                     if (pitchChanged) {
                         keepPitch = settings.keepPitch
-                        applyPlaybackParameters(player, lastObservedSpeed, keepPitch)
+                        applyPlaybackParameters(activePlayer, lastObservedSpeed, keepPitch)
                     }
                     if (
                         (normChanged || pitchChanged) &&
@@ -249,10 +263,89 @@ class PlaybackService : MediaLibraryService() {
 
             launch {
                 trackMediaRepository.outputDevices().distinctUntilChanged().collect { device ->
-                    handleOutputDeviceChange(player, device)
+                    handleOutputDeviceChange(activePlayer, device)
                 }
             }
         }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun attachPlayerListeners(player: ExoPlayer) {
+        val stats = playStatsListener()
+        val decoder = activeDecoderListener()
+        val listener = sessionListener(player)
+        playerStatsListener = stats
+        playerDecoderListener = decoder
+        playerListener = listener
+        player.addAnalyticsListener(stats)
+        player.addAnalyticsListener(decoder)
+        player.addListener(listener)
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun detachPlayerListeners(player: ExoPlayer) {
+        playerStatsListener?.let(player::removeAnalyticsListener)
+        playerDecoderListener?.let(player::removeAnalyticsListener)
+        playerListener?.let(player::removeListener)
+        playerStatsListener = null
+        playerDecoderListener = null
+        playerListener = null
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun swapPlayer(newPreference: AudioDecoderPreference) {
+        if (newPreference == activeDecoderPreference) return
+        val oldPlayer = activePlayer
+        val items = (0 until oldPlayer.mediaItemCount).map(oldPlayer::getMediaItemAt)
+        val currentIndex = oldPlayer.currentMediaItemIndex
+        val currentPositionMs = oldPlayer.currentPosition.coerceAtLeast(0L)
+        val playWhenReady = oldPlayer.playWhenReady
+        val repeatMode = oldPlayer.repeatMode
+        val shuffleEnabled = oldPlayer.shuffleModeEnabled
+        val playbackParams = oldPlayer.playbackParameters
+        val volume = oldPlayer.volume
+        val oldSessionId = oldPlayer.audioSessionId
+
+        detachPlayerListeners(oldPlayer)
+        oldPlayer.stop()
+        trackMediaRepository.reportActiveDecoder(null)
+
+        val newPlayer = buildMusicPlayer(dataSourceFactory, newPreference)
+        attachPlayerListeners(newPlayer)
+        newPlayer.repeatMode = repeatMode
+        newPlayer.shuffleModeEnabled = shuffleEnabled
+        newPlayer.playbackParameters = playbackParams
+        newPlayer.volume = volume
+        if (items.isNotEmpty()) {
+            val safeIndex = currentIndex.coerceIn(0, items.lastIndex)
+            newPlayer.setMediaItems(items, safeIndex, currentPositionMs)
+            if (shuffleEnabled) {
+                shufflePlan?.takeIf { it.count == items.size }?.let { newPlayer.shuffleOrder = it.order() }
+            }
+            newPlayer.playWhenReady = playWhenReady
+            newPlayer.prepare()
+        }
+
+        activePlayer = newPlayer
+        activeDecoderPreference = newPreference
+        sleepTimer.attachPlayer(newPlayer)
+        abLoopController.attachPlayer(newPlayer)
+        mediaSession?.player = newPlayer
+
+        if (oldSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            broadcastEffectSession(
+                AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION,
+                oldSessionId,
+            )
+        }
+        if (newPlayer.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            broadcastEffectSession(
+                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION,
+                newPlayer.audioSessionId,
+            )
+        }
+        oldPlayer.release()
+        publishButtons()
     }
 
     /** Reports which audio decoder (or hardware offload) ExoPlayer actually initialized. */

@@ -15,12 +15,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jyotiraditya.dmt.R
+import dev.jyotiraditya.dmt.domain.model.AppUiStyle
 import dev.jyotiraditya.dmt.presentation.common.SleeveNoteCard
 import dev.jyotiraditya.dmt.presentation.common.SleeveNoteSheet
 import dev.jyotiraditya.dmt.presentation.navigation.Destination
 import dev.jyotiraditya.dmt.presentation.navigation.Shelf
 import dev.jyotiraditya.dmt.ui.components.ScrollMemory
 import dev.jyotiraditya.dmt.ui.components.TextLink
+import dev.jyotiraditya.dmt.ui.theme.LocalUiStyle
 import dev.jyotiraditya.dmt.ui.theme.Margin
 
 /** The shared-element key of an album's cover, used by its tiles and its page header. */
@@ -43,6 +45,17 @@ fun LibraryScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searching = state.results.searching
     BackHandler(enabled = searching) { viewModel.clearSearch() }
+    if (LocalUiStyle.current == AppUiStyle.EDITORIAL) {
+        EditorialLibraryContent(
+            shelf = shelf,
+            onShelf = onShelf,
+            state = state,
+            search = viewModel.search,
+            viewModel = viewModel,
+            onOpen = onOpen,
+        )
+        return
+    }
     Column {
         LibraryHead(
             state = state,
@@ -68,6 +81,7 @@ fun CollectionScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigation = trackMenuNavigation(onOpen)
+    val editorial = LocalUiStyle.current == AppUiStyle.EDITORIAL
     when (val collection = state.collection) {
         is Collection.OfAlbum ->
             with(collection.album) {
@@ -81,6 +95,18 @@ fun CollectionScreen(
                         onDelete = { viewModel.deleteAlbumNote(this) },
                         onDismiss = { editingNote = false },
                     )
+                }
+                if (editorial) {
+                    EditorialAlbumDetail(
+                        album = this,
+                        state = state,
+                        actions = viewModel,
+                        navigation = navigation,
+                        onOpenArtist = { artistName -> onOpen(Destination.Artist(artistName)) },
+                        onPlayAlbumMode = { viewModel.playInAlbumMode(this) },
+                        onEditNote = { editingNote = true },
+                    )
+                    return
                 }
                 val badge =
                     if (state.completedCount > 0) {
@@ -140,46 +166,88 @@ fun CollectionScreen(
             }
 
         is Collection.OfArtist ->
-            ArtistDetail(
-                artist = collection.artist,
-                actions = viewModel,
-                onOpenAlbum = { onOpen(Destination.Album(it, artist = collection.artist.name)) },
-            )
+            if (editorial) {
+                EditorialArtistDetail(
+                    artist = collection.artist,
+                    actions = viewModel,
+                    onOpenAlbum = { onOpen(Destination.Album(it, artist = collection.artist.name)) },
+                )
+            } else {
+                ArtistDetail(
+                    artist = collection.artist,
+                    actions = viewModel,
+                    onOpenAlbum = { onOpen(Destination.Album(it, artist = collection.artist.name)) },
+                )
+            }
 
         is Collection.OfGenre ->
             with(collection.genre) {
-                TracksDetail(
-                    title = name,
-                    meta = stringResource(R.string.collection_genre),
-                    tracks = tracks,
-                    numbered = false,
-                    nowPlayingId = state.nowPlayingId,
-                    actions = viewModel,
-                    navigation = navigation,
-                    noteKeys = state.noteKeys,
-                )
+                if (editorial) {
+                    EditorialCompactCollectionDetail(
+                        kindLabel = stringResource(R.string.detail_kind_genre),
+                        title = name,
+                        subtitle = null,
+                        tracks = tracks,
+                        nowPlayingId = state.nowPlayingId,
+                        noteKeys = state.noteKeys,
+                        actions = viewModel,
+                        navigation = navigation,
+                    )
+                } else {
+                    TracksDetail(
+                        title = name,
+                        meta = stringResource(R.string.collection_genre),
+                        tracks = tracks,
+                        numbered = false,
+                        nowPlayingId = state.nowPlayingId,
+                        actions = viewModel,
+                        navigation = navigation,
+                        noteKeys = state.noteKeys,
+                    )
+                }
             }
 
         is Collection.OfFolder ->
             with(collection.folder) {
-                TracksDetail(
-                    title = folderTitle(this),
-                    meta = location,
-                    tracks = tracks,
-                    numbered = false,
-                    nowPlayingId = state.nowPlayingId,
-                    actions = viewModel,
-                    navigation = navigation,
-                    noteKeys = state.noteKeys,
-                )
+                if (editorial) {
+                    EditorialCompactCollectionDetail(
+                        kindLabel = stringResource(R.string.detail_kind_folder),
+                        title = folderTitle(this),
+                        subtitle = location,
+                        tracks = tracks,
+                        nowPlayingId = state.nowPlayingId,
+                        noteKeys = state.noteKeys,
+                        actions = viewModel,
+                        navigation = navigation,
+                    )
+                } else {
+                    TracksDetail(
+                        title = folderTitle(this),
+                        meta = location,
+                        tracks = tracks,
+                        numbered = false,
+                        nowPlayingId = state.nowPlayingId,
+                        actions = viewModel,
+                        navigation = navigation,
+                        noteKeys = state.noteKeys,
+                    )
+                }
             }
 
         is Collection.OfPlaylist ->
-            PlaylistDetail(
-                playlist = collection.playlist,
-                state = state,
-                viewModel = viewModel,
-            )
+            if (editorial) {
+                EditorialPlaylistDetail(
+                    playlist = collection.playlist,
+                    state = state,
+                    viewModel = viewModel,
+                )
+            } else {
+                PlaylistDetail(
+                    playlist = collection.playlist,
+                    state = state,
+                    viewModel = viewModel,
+                )
+            }
 
         null -> Unit
     }

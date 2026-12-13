@@ -41,12 +41,16 @@ fun SettingsScreen(
     val currentLanguage = remember(configuration) { AppLocale.current(context) }
     var pickingAccent by remember { mutableStateOf(false) }
     var pickingPlayerStyle by remember { mutableStateOf(false) }
+    var pickingPlayerLayout by remember { mutableStateOf(false) }
+    var pickingUiStyle by remember { mutableStateOf(false) }
     var pickingAmbientScene by remember { mutableStateOf(false) }
+    var pickingLyricsMotion by remember { mutableStateOf(false) }
     var pickingLanguage by remember { mutableStateOf(false) }
     var customizingHome by remember { mutableStateOf(false) }
     var configuringGestures by remember { mutableStateOf(false) }
     var pickingCompletedAlbums by remember { mutableStateOf(false) }
     var managingOutputProfiles by remember { mutableStateOf(false) }
+    var pickingAudioDecoder by remember { mutableStateOf(false) }
     val openEqualizer = rememberEqualizerLauncher()
 
     if (pickingAccent) {
@@ -66,11 +70,35 @@ fun SettingsScreen(
         )
     }
 
+    if (pickingPlayerLayout) {
+        PlayerLayoutSheet(
+            current = settings.playerLayout,
+            onPick = { layout -> viewModel.update { it.copy(playerLayout = layout) } },
+            onDismiss = { pickingPlayerLayout = false },
+        )
+    }
+
+    if (pickingUiStyle) {
+        UiStyleSheet(
+            current = settings.uiStyle,
+            onPick = { style -> viewModel.update { it.copy(uiStyle = style) } },
+            onDismiss = { pickingUiStyle = false },
+        )
+    }
+
     if (pickingAmbientScene) {
         AmbientSceneSheet(
             current = settings.ambientScene,
             onPick = { scene -> viewModel.update { it.copy(ambientScene = scene) } },
             onDismiss = { pickingAmbientScene = false },
+        )
+    }
+
+    if (pickingLyricsMotion) {
+        LyricsMotionSheet(
+            current = settings.lyricsMotion,
+            onPick = { motion -> viewModel.update { it.copy(lyricsMotion = motion) } },
+            onDismiss = { pickingLyricsMotion = false },
         )
     }
 
@@ -114,6 +142,14 @@ fun SettingsScreen(
         CompletedAlbumsSheet(
             completed = state.completedAlbums,
             onDismiss = { pickingCompletedAlbums = false },
+        )
+    }
+
+    if (pickingAudioDecoder) {
+        AudioDecoderSheet(
+            current = settings.decoderPreference,
+            onPick = { choice -> viewModel.update { it.copy(decoderPreference = choice) } },
+            onDismiss = { pickingAudioDecoder = false },
         )
     }
 
@@ -209,6 +245,13 @@ fun SettingsScreen(
             }
         }
         item {
+            LinkRow(
+                label = stringResource(R.string.settings_audio_decoder),
+                value = stringResource(settings.decoderPreference.label),
+                onClick = { pickingAudioDecoder = true },
+            )
+        }
+        item {
             ToggleRow(
                 label = stringResource(R.string.settings_album_mode),
                 hint = stringResource(R.string.settings_album_mode_hint),
@@ -278,6 +321,13 @@ fun SettingsScreen(
         item { GroupHeading(stringResource(R.string.settings_section_look)) }
         item {
             LinkRow(
+                label = stringResource(R.string.settings_ui_style),
+                value = stringResource(settings.uiStyle.label),
+                onClick = { pickingUiStyle = true },
+            )
+        }
+        item {
+            LinkRow(
                 label = stringResource(R.string.settings_accent),
                 value = stringResource(settings.accent.title),
                 onClick = { pickingAccent = true },
@@ -292,9 +342,23 @@ fun SettingsScreen(
         }
         item {
             LinkRow(
+                label = stringResource(R.string.settings_player_layout),
+                value = stringResource(settings.playerLayout.label),
+                onClick = { pickingPlayerLayout = true },
+            )
+        }
+        item {
+            LinkRow(
                 label = stringResource(R.string.settings_ambient_scene),
                 value = stringResource(settings.ambientScene.title),
                 onClick = { pickingAmbientScene = true },
+            )
+        }
+        item {
+            LinkRow(
+                label = stringResource(R.string.settings_lyrics_motion),
+                value = stringResource(settings.lyricsMotion.label),
+                onClick = { pickingLyricsMotion = true },
             )
         }
         item {

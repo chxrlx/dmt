@@ -1,6 +1,7 @@
 package dev.jyotiraditya.dmt.data.repository
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -16,6 +17,40 @@ class WaveformProcessorTest {
         assertNotEquals(base, waveformCacheKey(10L, "/music/a.flac", 245_000L, 1_700_000L, null, null))
         assertNotEquals(base, waveformCacheKey(10L, "/music/a.flac", 240_000L, 1_700_999L, null, null))
         assertNotEquals(base, waveformCacheKey(10L, "/music/a.flac", 240_000L, 1_700_000L, 10_000L, 90_000L))
+    }
+
+    @Test
+    fun `candidateMimesForWaveform adds eac3 fallback only for eac3-joc`() {
+        assertEquals(listOf("audio/eac3-joc", "audio/eac3"), candidateMimesForWaveform("audio/eac3-joc"))
+        assertEquals(listOf("audio/ac4"), candidateMimesForWaveform("audio/ac4"))
+        assertEquals(listOf("audio/flac"), candidateMimesForWaveform("audio/flac"))
+    }
+
+    @Test
+    fun `hasSufficientWaveformCoverage rejects sparse decoded arrays`() {
+        assertFalse(hasSufficientWaveformCoverage(FloatArray(0)))
+        val sparse = FloatArray(72) { if (it < 4) 0.5f else 0f }
+        assertFalse(hasSufficientWaveformCoverage(sparse))
+        val populated = FloatArray(72) { if (it < 30) 0.4f else 0f }
+        assertTrue(hasSufficientWaveformCoverage(populated))
+    }
+
+    @Test
+    fun `isInformativeEnvelope rejects CBR packet jitter and accepts dynamic VBR packets`() {
+        val constantCbr = FloatArray(72) { 768f }
+        assertFalse(isInformativeEnvelope(constantCbr))
+
+        val cbrPaddingJitter = FloatArray(72) { i -> if (i % 3 == 0) 767f else 768f }
+        assertFalse(isInformativeEnvelope(cbrPaddingJitter))
+
+        val dynamicVbr = FloatArray(72) { i ->
+            when {
+                i in 30..45 -> 1600f
+                i < 15 -> 420f
+                else -> 980f
+            }
+        }
+        assertTrue(isInformativeEnvelope(dynamicVbr))
     }
 
     @Test

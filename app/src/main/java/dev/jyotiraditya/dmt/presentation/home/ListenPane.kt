@@ -40,6 +40,7 @@ import dev.jyotiraditya.dmt.R
 import dev.jyotiraditya.dmt.core.common.rememberMinuteClock
 import dev.jyotiraditya.dmt.core.model.Track
 import dev.jyotiraditya.dmt.domain.model.Album
+import dev.jyotiraditya.dmt.domain.model.AppUiStyle
 import dev.jyotiraditya.dmt.domain.model.DmtStats
 import dev.jyotiraditya.dmt.domain.model.HomeSection
 import dev.jyotiraditya.dmt.domain.model.asCredit
@@ -64,6 +65,7 @@ import dev.jyotiraditya.dmt.ui.components.pressable
 import dev.jyotiraditya.dmt.ui.icons.DmtIcons
 import dev.jyotiraditya.dmt.ui.theme.Ink
 import dev.jyotiraditya.dmt.ui.theme.LocalAccent
+import dev.jyotiraditya.dmt.ui.theme.LocalUiStyle
 import dev.jyotiraditya.dmt.ui.theme.Margin
 import dev.jyotiraditya.dmt.ui.theme.Muted
 import dev.jyotiraditya.dmt.ui.theme.Surface
@@ -117,6 +119,25 @@ fun ListenPane(
             onOpenAlbum = onOpenAlbum,
             onDismiss = { crateStack = null },
         )
+    }
+
+    if (LocalUiStyle.current == AppUiStyle.EDITORIAL) {
+        EditorialListenContent(
+            state = state,
+            playing = playing,
+            onShuffleAll = viewModel::shuffleAll,
+            onOpenLibrary = onOpenLibrary,
+            onOpenCapsule = onOpenCapsule,
+            onCustomize = { customizing = true },
+            onDigCrate = { crateStack = viewModel.digCrate().takeIf { it.isNotEmpty() } },
+            onOpenAlbum = onOpenAlbum,
+            onPlayAlbum = viewModel::playAlbum,
+            onOpenArtist = onOpenArtist,
+            onOpenSources = onOpenSources,
+            onPlayTracks = viewModel::play,
+            onTrackMenu = openTrackMenu,
+        )
+        return
     }
 
     LazyColumn(contentPadding = PaddingValues(bottom = LocalContentBottom.current)) {

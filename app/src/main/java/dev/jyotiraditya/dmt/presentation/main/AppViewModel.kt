@@ -12,6 +12,7 @@ import dev.jyotiraditya.dmt.data.repository.LibraryRepository
 import dev.jyotiraditya.dmt.data.repository.PreferencesRepository
 import dev.jyotiraditya.dmt.data.repository.SourceRepository
 import dev.jyotiraditya.dmt.domain.model.AccentColor
+import dev.jyotiraditya.dmt.domain.model.AppUiStyle
 import dev.jyotiraditya.dmt.domain.model.DmtSettings
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,7 @@ data class AppUiState(
     val setupDone: Boolean = false,
     val accent: AccentColor = AccentColor.GREEN,
     val hapticsEnabled: Boolean = true,
+    val uiStyle: AppUiStyle = AppUiStyle.EDITORIAL,
 )
 
 /** What the whole app shows: setup or the main screen, its accent, and the notices at its foot. */
@@ -90,4 +92,5 @@ private fun stateOf(settings: DmtSettings?) = AppUiState(
     setupDone = settings?.setupDone == true,
     accent = settings?.accent ?: AccentColor.GREEN,
     hapticsEnabled = settings?.hapticsEnabled ?: true,
+    uiStyle = settings?.uiStyle ?: AppUiStyle.EDITORIAL,
 )

@@ -84,6 +84,37 @@ enum class AmbientScene {
     SNOWFALL,
 }
 
+/** Strategy for choosing between system/device decoders and the player's bundled FFmpeg engine. */
+enum class AudioDecoderPreference {
+    SYSTEM_FIRST,
+    BUNDLED_FIRST,
+    SYSTEM_ONLY,
+}
+
+/** Overall presentation layout and motion style across the top-level tabs. */
+enum class AppUiStyle {
+    CLASSIC,
+    EDITORIAL,
+}
+
+/** Structural layout of the expanded now-playing screen. */
+enum class PlayerLayout {
+    MORPHING,
+    LIVE_LYRICS,
+    MODULAR,
+    TABS,
+}
+
+/** Kinetic animation style for synced lyrics in both inline strips and the full lyrics view. */
+enum class LyricsMotionStyle {
+    KINETIC_BOUNCE,
+    SHINKAI_GLOW,
+    CUT_IMPACT,
+    WAVE_DRIFT,
+    SCENE_SYNC,
+    CLASSIC,
+}
+
 /** A shelf shown on the Listen home screen, in user-chosen order. */
 enum class HomeSection {
     ON_REPEAT,
@@ -134,6 +165,10 @@ data class DmtSettings(
     val albumMode: Boolean = false,
     val outputProfilesEnabled: Boolean = true,
     val outputProfilesAutoSave: Boolean = true,
+    val decoderPreference: AudioDecoderPreference = AudioDecoderPreference.SYSTEM_FIRST,
+    val uiStyle: AppUiStyle = AppUiStyle.EDITORIAL,
+    val playerLayout: PlayerLayout = PlayerLayout.MODULAR,
+    val lyricsMotion: LyricsMotionStyle = LyricsMotionStyle.KINETIC_BOUNCE,
 ) {
     /** The signed-in server in use, or null while music comes from this device. */
     val server: ServerSource?

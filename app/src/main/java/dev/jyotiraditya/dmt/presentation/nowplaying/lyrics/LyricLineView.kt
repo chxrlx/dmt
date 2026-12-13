@@ -1,13 +1,17 @@
 package dev.jyotiraditya.dmt.presentation.nowplaying.lyrics
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -17,8 +21,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -26,8 +32,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jyotiraditya.dmt.domain.model.LyricsMotionStyle
 import dev.jyotiraditya.dmt.ui.components.pressable
 import dev.jyotiraditya.dmt.ui.theme.LocalAccent
+import dev.jyotiraditya.dmt.ui.theme.LocalCoverPalette
 import dev.jyotiraditya.dmt.ui.theme.LyricType
 import dev.jyotiraditya.lyrics.LyricLine
 import dev.jyotiraditya.lyrics.LyricWord
@@ -51,6 +59,9 @@ internal fun LyricLineView(
     onSeek: (() -> Unit)?,
     onSelectVerse: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    motion: LyricsMotionStyle = LyricsMotionStyle.CLASSIC,
+    accent: Color = LocalCoverPalette.current.highlight,
+    energy: () -> Float = { 0.5f },
 ) {
     val state by
         remember(line, synced) {
@@ -58,19 +69,72 @@ internal fun LyricLineView(
         }
     val shown = remember(line, romanized) { if (romanized) line.romanized() else line }
     val active = state == LineState.ACTIVE
+    val passed = state == LineState.PASSED
+    val activeScaleTarget =
+        when {
+            !active || !synced -> if (!synced) 1f else RESTING_SCALE
+            motion == LyricsMotionStyle.KINETIC_BOUNCE -> 1.025f
+            motion == LyricsMotionStyle.WAVE_DRIFT -> 1.012f
+            else -> 1f
+        }
     val scale by
         animateFloatAsState(
-            targetValue = if (active || !synced) 1f else RESTING_SCALE,
+            targetValue = activeScaleTarget,
             animationSpec =
                 spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessLow,
+                    dampingRatio =
+                        if (motion == LyricsMotionStyle.KINETIC_BOUNCE) 0.72f
+                        else Spring.DampingRatioNoBouncy,
+                    stiffness =
+                        if (motion == LyricsMotionStyle.KINETIC_BOUNCE) Spring.StiffnessMediumLow
+                        else Spring.StiffnessLow,
                 ),
             label = "lineScale",
         )
     val align = shown.voice.align()
     val rightToLeft = remember(shown.text) { shown.text.isRightToLeft() }
     val savedAccent = LocalAccent.current.highlight
+
+    val lineDriftY by animateDpAsState(
+        targetValue =
+            when {
+                motion == LyricsMotionStyle.KINETIC_BOUNCE && synced && !active && !passed && shown.sectionStart -> 12.dp
+                motion == LyricsMotionStyle.SHINKAI_GLOW && passed -> (-5).dp
+                else -> 0.dp
+            },
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
+        label = "lineDriftY",
+    )
+    val lineSlideX by animateDpAsState(
+        targetValue =
+            when {
+                motion == LyricsMotionStyle.CUT_IMPACT && synced && !active ->
+                    if (shown.voice == Voice.SECONDARY) 14.dp else (-14).dp
+                motion == LyricsMotionStyle.WAVE_DRIFT && synced && !active && shown.voice == Voice.SECONDARY ->
+                    8.dp
+                else -> 0.dp
+            },
+        animationSpec =
+            if (motion == LyricsMotionStyle.CUT_IMPACT) {
+                tween(210)
+            } else {
+                spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)
+            },
+        label = "lineSlideX",
+    )
+    val cutBarProgress = remember { Animatable(0f) }
+    LaunchedEffect(active, motion, shown.sectionStart) {
+        if (motion == LyricsMotionStyle.CUT_IMPACT && active) {
+            cutBarProgress.snapTo(0f)
+            cutBarProgress.animateTo(1f, tween(110))
+            cutBarProgress.animateTo(
+                if (shown.sectionStart) 0.82f else 0.36f,
+                tween(280),
+            )
+        } else {
+            cutBarProgress.snapTo(0f)
+        }
+    }
 
     Column(
         modifier =
@@ -100,15 +164,41 @@ internal fun LyricLineView(
                         Modifier
                     },
                 )
+                .then(
+                    if (motion == LyricsMotionStyle.CUT_IMPACT) {
+                        Modifier.drawBehind {
+                            val p = cutBarProgress.value
+                            if (p > 0.01f) {
+                                val barH = (size.height - 10.dp.toPx()).coerceAtLeast(4f) * p
+                                val barW = 3.dp.toPx()
+                                val barX =
+                                    if (shown.voice == Voice.SECONDARY) size.width - barW else 0f
+                                val barY = (size.height - barH) / 2f
+                                drawRect(
+                                    color = accent.copy(alpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)),
+                                    topLeft = Offset(barX, barY),
+                                    size = Size(barW, barH),
+                                )
+                            }
+                        }.padding(
+                            start = if (shown.voice != Voice.SECONDARY) 9.dp else 0.dp,
+                            end = if (shown.voice == Voice.SECONDARY) 9.dp else 0.dp,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(top = if (shown.sectionStart) SECTION_GAP else LINE_GAP, bottom = LINE_GAP)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
+                    translationX = lineSlideX.toPx()
+                    translationY = lineDriftY.toPx()
                     transformOrigin = align.origin(rightToLeft)
                 },
     ) {
         if (shown.interlude) {
-            Interlude(shown, position, active, colors)
+            Interlude(shown, position, active, colors, motion = motion, accent = accent)
             return@Column
         }
         val runs =
@@ -118,7 +208,17 @@ internal fun LyricLineView(
             }
         val singer = colors.singer(shown)
         runs.forEach { run ->
-            RunText(run, active, position, singer, colors, align)
+            RunText(
+                run = run,
+                lineActive = active,
+                position = position,
+                singer = singer,
+                colors = colors,
+                align = align,
+                motion = motion,
+                accent = accent,
+                energy = energy,
+            )
         }
     }
 }
@@ -131,6 +231,9 @@ private fun RunText(
     singer: Color,
     colors: LyricColors,
     align: TextAlign,
+    motion: LyricsMotionStyle,
+    accent: Color,
+    energy: () -> Float,
 ) {
     val style = remember(run.text, run.background, align) { styleFor(run, align) }
     val sweeps = lineActive && run.words.isNotEmpty()
@@ -142,6 +245,10 @@ private fun RunText(
             style = style,
             sung = if (run.background) colors.backing else singer,
             unsung = colors.unsung,
+            motion = motion,
+            accent = accent,
+            energy = energy,
+            intensity = if (run.background) 0.72f else 1f,
             modifier = Modifier.fillMaxWidth(),
         )
     } else {
@@ -151,9 +258,19 @@ private fun RunText(
                 lineActive -> singer
                 else -> colors.unsung
             }
+        val shadow =
+            if (lineActive && motion == LyricsMotionStyle.SHINKAI_GLOW) {
+                Shadow(
+                    color = lerp(color, accent, 0.45f).copy(alpha = 0.55f),
+                    offset = Offset.Zero,
+                    blurRadius = 18f,
+                )
+            } else {
+                null
+            }
         BasicText(
             text = run.text,
-            style = style.copy(color = color),
+            style = style.copy(color = color, shadow = shadow),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -166,6 +283,8 @@ private fun Interlude(
     position: State<Long>,
     active: Boolean,
     colors: LyricColors,
+    motion: LyricsMotionStyle,
+    accent: Color,
 ) {
     val words =
         remember(line) {
@@ -188,6 +307,8 @@ private fun Interlude(
             style = style,
             sung = colors.lead,
             unsung = colors.unsung,
+            motion = motion,
+            accent = accent,
             modifier = Modifier.fillMaxWidth(),
         )
     } else {
@@ -251,7 +372,7 @@ private fun String.isRightToLeft(): Boolean {
 }
 
 /** The line with its romanized reading as the main text and the original beneath. */
-private fun LyricLine.romanized(): LyricLine {
+internal fun LyricLine.romanized(): LyricLine {
     val reading = transliteration ?: return this
     return copy(
         text = reading.text,

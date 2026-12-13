@@ -57,6 +57,10 @@ val KEY_COMPLETED_ALBUMS = stringPreferencesKey("completed_albums")
 val KEY_OUTPUT_PROFILES_ENABLED = booleanPreferencesKey("output_profiles_enabled")
 val KEY_OUTPUT_PROFILES_AUTO_SAVE = booleanPreferencesKey("output_profiles_auto_save")
 val KEY_OUTPUT_PROFILES = stringPreferencesKey("output_profiles")
+val KEY_DECODER_PREFERENCE = stringPreferencesKey("decoder_preference")
+val KEY_UI_STYLE = stringPreferencesKey("ui_style")
+val KEY_PLAYER_LAYOUT = stringPreferencesKey("player_layout")
+val KEY_LYRICS_MOTION = stringPreferencesKey("lyrics_motion")
 
 /**
  * Reads [key] only when the stored value has type [T], returning null if absent or stored under

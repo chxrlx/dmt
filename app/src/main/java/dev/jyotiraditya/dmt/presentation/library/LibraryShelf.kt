@@ -342,7 +342,7 @@ private fun LazyListScope.tracks(
 }
 
 /** Search results: matching artists, albums, then tracks. */
-private fun LazyListScope.results(
+internal fun LazyListScope.results(
     state: LibraryUiState,
     playing: Boolean,
     viewModel: LibraryViewModel,
@@ -401,7 +401,7 @@ private fun LazyListScope.results(
 }
 
 @StringRes
-private fun LibrarySort.labelRes(): Int = when (this) {
+internal fun LibrarySort.labelRes(): Int = when (this) {
     LibrarySort.TITLE -> R.string.sort_title
     LibrarySort.ARTIST -> R.string.sort_artist
     LibrarySort.RECENT_ADDED -> R.string.sort_date_added
@@ -411,7 +411,7 @@ private fun LibrarySort.labelRes(): Int = when (this) {
 
 /** Picks the order tracks are listed in, closing once picked. */
 @Composable
-private fun SortSheet(
+internal fun SortSheet(
     selected: LibrarySort,
     options: List<LibrarySort>,
     onPick: (LibrarySort) -> Unit,
@@ -436,7 +436,7 @@ private fun SortSheet(
 
 /** Quick index of every personal sleeve note across albums and tracks. */
 @Composable
-private fun SleeveDiarySheet(
+internal fun SleeveDiarySheet(
     notes: List<SleeveNote>,
     library: LibrarySnapshot,
     onOpenAlbum: (String) -> Unit,
